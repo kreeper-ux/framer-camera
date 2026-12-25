@@ -59,10 +59,10 @@ class CameraFlowTest {
             shot("03_frame")
             val steps = ArrayList<Phase>()
             var n = 0
-            val done = waitFor(40_000) {
+            val done = waitFor(60_000) {
                 val p = report(activity)
                 if (steps.lastOrNull() != p) steps += p
-                if (n++ % 25 == 0) shot("04_aim_%02d".format(n / 25))
+                if (n++ % 60 == 0) shot("04_aim_%02d".format(n / 60))
                 p == Phase.READY
             }
             Log.i("RAKURS", "PHASES $steps done=$done")

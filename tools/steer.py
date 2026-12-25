@@ -1,5 +1,5 @@
 """Поворачивает виртуальный телефон к рамке, как это сделала бы рука. Только для CI."""
-import glob, os, re, subprocess, sys, tempfile, time
+import glob, math, os, re, subprocess, sys, tempfile, time
 
 sdk = os.environ.get("ANDROID_HOME") or os.environ["ANDROID_SDK_ROOT"]
 proto = glob.glob(f"{sdk}/emulator/lib/emulator_controller.proto")[0]
@@ -26,15 +26,26 @@ def rotate(v):
 print("старт", rotation(), flush=True)
 base = rotation()
 yaw = pitch = 0.0
+SWING = 9.0
 log = subprocess.Popen(["adb", "logcat", "-s", "RAKURS:I", "-v", "raw"], stdout=subprocess.PIPE, text=True)
 last = 0
+swing_from = None
 for line in log.stdout:
     m = re.match(r"BOX (\w+) (\S+) (\S+) (\S+) (\S+)", line)
     if not m or time.time() - last < 0.08:
         continue
     last = time.time()
     phase, x, y = m[1], float(m[2]), float(m[3])
-    if phase == "GUIDING":
+    if phase == "GUIDING" and swing_from is None:
+        swing_from = time.time()
+    t = time.time() - (swing_from or 0)
+    if phase == "GUIDING" and t < SWING:
+        # Резкие повороты в стороны: проверка, что рамка не плавает.
+        a = 11 * math.sin(t * 3.2) * min(1, t)
+        b = 6 * math.sin(t * 2.3) * min(1, t)
+        c = 4 * math.sin(t * 1.7) * min(1, t)
+        rotate([base[0] + b, base[1] + a, base[2] + c])
+    elif phase == "GUIDING":
         k = 4.0
         yaw -= max(-1.0, min(1.0, x * k))
         pitch -= max(-1.0, min(1.0, y * k))

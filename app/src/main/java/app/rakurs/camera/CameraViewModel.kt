@@ -2,6 +2,8 @@ package app.rakurs.camera
 
 import android.app.Application
 import android.os.SystemClock
+import android.os.VibrationEffect
+import android.os.Vibrator
 import android.view.Surface
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.Preview
@@ -66,7 +68,12 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
                 viewModelScope.launch { refresh() }
             }
 
-            override fun onAligned(targetZoom: Float) = Unit
+            override fun onAligned(targetZoom: Float) {
+                viewModelScope.launch {
+                    vibrate()
+                    autoZoom(targetZoom)
+                }
+            }
         }
     }
 
@@ -101,7 +108,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
     // region Кадрирование
 
     fun scan() {
-        zoomJob?.cancel()
+        stopZoom()
         engine.startScan()
     }
 
@@ -109,6 +116,11 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
     fun restart() {
         engine.reset()
         zoomTo(1f)
+    }
+
+    private fun vibrate() {
+        val v = getApplication<Application>().getSystemService(Vibrator::class.java) ?: return
+        if (v.hasVibrator()) v.vibrate(VibrationEffect.createOneShot(35, VibrationEffect.DEFAULT_AMPLITUDE))
     }
 
     private fun refresh() {
@@ -140,10 +152,19 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
 
     // region Зум
 
-    /** Плавно ведёт зум; в логарифме скорость на глаз одинаковая. */
-    fun zoomTo(target: Float, millis: Int = 320, onDone: () -> Unit = {}) {
-        val to = target.coerceIn(minZoom, maxZoom)
+    fun zoomTo(target: Float) {
+        stopZoom()
+        animateZoom(target, 320) {}
+    }
+
+    private fun autoZoom(target: Float) {
         zoomJob?.cancel()
+        animateZoom(target, 750) { engine.onZoomFinished() }
+    }
+
+    /** Плавно ведёт зум; в логарифме скорость на глаз одинаковая. */
+    private fun animateZoom(target: Float, millis: Int, onDone: () -> Unit) {
+        val to = target.coerceIn(minZoom, maxZoom)
         zoomJob = viewModelScope.launch {
             val from = state.value.zoom
             val start = System.nanoTime()
@@ -159,8 +180,14 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun pinch(factor: Float) {
-        zoomJob?.cancel()
+        stopZoom()
         applyZoom((state.value.zoom * factor).coerceIn(minZoom, maxZoom))
+    }
+
+    /** Пользователь перехватил зум: автозум прерывается, рамка остаётся на объекте. */
+    private fun stopZoom() {
+        zoomJob?.cancel()
+        engine.onZoomFinished()
     }
 
     private fun applyZoom(z: Float) {
