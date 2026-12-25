@@ -10,6 +10,8 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import app.rakurs.core.Phase
+import app.rakurs.core.ScreenBox
+import app.rakurs.core.Vec2
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -57,6 +59,16 @@ class CameraFlowTest {
             shot("02_scan")
             waitFor(20_000) { report(activity) == Phase.GUIDING || report(activity) == Phase.READY }
             shot("03_frame")
+            // Сдвигаем рамку в сторону, как пальцем, и крутим телефон: рамка обязана остаться на месте.
+            val engine = activity.camera.engine
+            waitFor(3_000) { engine.beginAdjust() != null }
+            engine.adjust(ScreenBox(Vec2(0.2f, 0.12f), 0.92f, 0f))
+            Thread.sleep(400)
+            shot("03_adjust")
+            engine.endAdjust()
+            Log.i("RAKURS", "SWING")
+            waitFor(10_500) { report(activity); false }
+            Log.i("RAKURS", "clock=${engine.clock.offsetNs / 1_000_000} ms")
             val steps = ArrayList<Phase>()
             var n = 0
             val done = waitFor(60_000) {

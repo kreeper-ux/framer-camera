@@ -31,15 +31,18 @@ log = subprocess.Popen(["adb", "logcat", "-s", "RAKURS:I", "-v", "raw"], stdout=
 last = 0
 swing_from = None
 for line in log.stdout:
+    if line.startswith("SWING"):
+        swing_from = time.time()
+        continue
     m = re.match(r"BOX (\w+) (\S+) (\S+) (\S+) (\S+)", line)
     if not m or time.time() - last < 0.08:
         continue
     last = time.time()
     phase, x, y = m[1], float(m[2]), float(m[3])
-    if phase == "GUIDING" and swing_from is None:
-        swing_from = time.time()
-    t = time.time() - (swing_from or 0)
-    if phase == "GUIDING" and t < SWING:
+    if swing_from is None:
+        continue
+    t = time.time() - swing_from
+    if t < SWING:
         # Резкие повороты в стороны: проверка, что рамка не плавает.
         a = 11 * math.sin(t * 3.2) * min(1, t)
         b = 6 * math.sin(t * 2.3) * min(1, t)
