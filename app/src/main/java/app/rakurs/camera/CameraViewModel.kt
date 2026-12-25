@@ -1,15 +1,18 @@
 package app.rakurs.camera
 
 import android.app.Application
+import android.content.Context
 import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.view.Surface
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.Preview
+import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.viewModelScope
+import app.rakurs.core.Calibration
 import app.rakurs.core.FramingEngine
 import app.rakurs.core.Leveling
 import app.rakurs.core.Overlay
@@ -61,7 +64,11 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
     private var shotJob: Job? = null
     private var watchJob: Job? = null
 
+    // Найденные поправки к углу обзора и часам камеры относятся к самому телефону, поэтому храним их.
+    private val prefs = app.getSharedPreferences("camera", Context.MODE_PRIVATE)
+
     init {
+        engine.camera.calibration = Calibration(prefs.getFloat("offset", 0f), prefs.getFloat("focal", 0f))
         engine.listener = object : FramingEngine.Listener {
             // Вызывается из потоков камеры и видеокарты.
             override fun onPhase(phase: Phase) {
@@ -102,6 +109,8 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
     fun pause() {
         watchJob?.cancel()
         rotation.stop()
+        val c = engine.camera.calibration
+        prefs.edit { putFloat("offset", c.offsetSec).putFloat("focal", c.logFocal) }
         cancelCountdown()
     }
 
@@ -215,6 +224,8 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
             }
             state.update { it.copy(countdown = 0, capturing = true) }
             val dir = File(getApplication<Application>().filesDir, "shots").apply { mkdirs() }
+            // Прошлый снимок уже сохранён или удалён.
+            dir.listFiles()?.forEach(File::delete)
             val file = File(dir, "shot_${System.currentTimeMillis()}.jpg")
             session.takePhoto(
                 file, photoRotation(state.value.quarter),

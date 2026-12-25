@@ -42,8 +42,9 @@ class FrameLockTest {
         skipSeconds: Double = 0.0,
         flatAfter: Double = 1e9,
         gyro: Boolean = true,
+        declaredFocal: Float = 1f,
     ): Result {
-        engine.focal1x = sim.focal
+        engine.camera.focal1x = sim.focal * declaredFocal
         engine.hasRotation = gyro
         val frameNs = 33_333_333L
         val start = 1_000_000_000L
@@ -125,10 +126,25 @@ class FrameLockTest {
         val settled = run(sim(), 6.0, objectDir = { direction(3f, 1f) }, skipSeconds = 2.0)
         println("Резкие повороты, только гироскоп: $gyroOnly")
         println("Резкие повороты, с трекером:      $full")
-        println("  после подстройки часов:         $settled (найдено ${engine.clock.offsetNs / 1_000_000} мс из 15)")
+        println("  после подстройки часов:         $settled (найдено ${engine.camera.calibration.offsetNs / 1_000_000} мс из 15)")
         assertTrue(full.toString(), full.mean < 0.008f && full.max < 0.025f)
         assertTrue(settled.toString(), settled.max < 0.018f)
         assertTrue(full.mean < gyroOnly.mean)
+    }
+
+    /** Телефон сообщил неверный угол обзора: приложение должно найти настоящий само. */
+    @Test
+    fun wrongFocalIsLearned() {
+        for (declared in listOf(0.55f, 1.4f)) {
+            fun sim() = CameraSimulator(clockShiftNs = 15_000_000, driftDegPerSec = 0.1f, noiseDeg = 0.04f, truth = swing)
+            val engine = FramingEngine()
+            val first = run(sim(), 5.0, engine, objectDir = { direction(3f, 1f) }, declaredFocal = declared)
+            val found = engine.camera.calibration.focalScale * declared
+            val settled = run(sim(), 5.0, objectDir = { direction(3f, 1f) }, declaredFocal = declared, skipSeconds = 1.5)
+            println("Заявлен фокус x$declared: $first; после 1.5 с: $settled; найден x" + "%.2f".format(found))
+            assertEquals(1f, found, 0.04f)
+            assertTrue(settled.toString(), settled.max < 0.012f)
+        }
     }
 
     @Test
@@ -173,7 +189,7 @@ class FrameLockTest {
         var aim = Pose(0f, 0f)
         val sim = CameraSimulator(noiseDeg = 0.03f, truth = { val t = tremor(it, 0.5f); Pose(t.yaw + aim.yaw, t.pitch + aim.pitch, t.roll) })
         val engine = FramingEngine()
-        engine.focal1x = sim.focal
+        engine.camera.focal1x = sim.focal
         engine.hasRotation = true
         var wanted = 0f
         val phases = ArrayList<Phase>()

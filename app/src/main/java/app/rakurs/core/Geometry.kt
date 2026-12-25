@@ -147,36 +147,29 @@ data class ScreenBox(val center: Vec2, val width: Float, val roll: Float) {
     }
 }
 
-/** Рамка, привязанная к миру: направление на центр, желаемый «верх» кадра и угловой размер. */
-data class WorldBox(val dir: Vec3, val up: Vec3, val tanWidth: Float) {
+/** Наклон рамки: где у будущего кадра верх. */
+object Upright {
+    private val WORLD_UP = Vec3(0f, 0f, 1f)
 
-    fun project(q: Quat, focal: Float): ScreenBox {
+    /**
+     * Верх кадра в мире. Берётся по гравитации и выравнивается к ближайшей четверти оборота,
+     * поэтому рамка показывает ровный горизонт. Если камера смотрит почти вниз или вверх,
+     * горизонта нет и сохраняется текущий наклон.
+     */
+    fun of(box: ScreenBox, q: Quat, dir: Vec3, level: Boolean): Vec3 {
+        val now = perpendicular(q.toWorld(Vec3(sin(box.roll), cos(box.roll), 0f)), dir)
+        if (!level || abs(dir.z) > 0.85f) return now
+        val v = perpendicular(WORLD_UP, dir)
+        val side = dir cross v
+        return listOf(v, side, v * -1f, side * -1f).maxBy { it dot now }
+    }
+
+    fun project(dir: Vec3, up: Vec3, q: Quat, focal: Float, width: Float): ScreenBox {
         val c = rayToScreen(q.toDevice(dir), focal)
-        val u = rayToScreen(q.toDevice((dir + up * 0.02f).normalized()), focal) - c
+        val u = rayToScreen(q.toDevice((dir + perpendicular(up, dir) * 0.02f).normalized()), focal) - c
         val roll = if (u.length() < 1e-6f || c.length() > 6f) 0f else atan2(u.x, -u.y)
-        return ScreenBox(c, tanWidth * focal, roll)
+        return ScreenBox(c, width, roll)
     }
 
-    companion object {
-        private val WORLD_UP = Vec3(0f, 0f, 1f)
-
-        /**
-         * Привязывает рамку с экрана к миру. Верх кадра берётся по гравитации и выравнивается
-         * к ближайшей четверти оборота, поэтому рамка показывает ровный горизонт.
-         * Если камера смотрит почти вниз или вверх, горизонта нет и сохраняется текущий наклон.
-         */
-        fun lock(box: ScreenBox, q: Quat, focal: Float, level: Boolean): WorldBox {
-            val dir = q.toWorld(screenToRay(box.center, focal))
-            val deviceUp = q.toWorld(Vec3(sin(box.roll), cos(box.roll), 0f))
-            var up = perpendicular(deviceUp, dir)
-            if (level && abs(dir.z) < 0.85f) {
-                val v = perpendicular(WORLD_UP, dir)
-                val side = dir cross v
-                up = listOf(v, side, v * -1f, side * -1f).maxBy { it dot up }
-            }
-            return WorldBox(dir, up, box.width / focal)
-        }
-
-        private fun perpendicular(v: Vec3, n: Vec3) = (v - n * (v dot n)).normalized()
-    }
+    private fun perpendicular(v: Vec3, n: Vec3) = (v - n * (v dot n)).normalized()
 }

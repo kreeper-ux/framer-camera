@@ -10,99 +10,94 @@ import kotlin.math.sqrt
  * Поправка к гироскопу по картинке.
  *
  * Запоминает опорный кадр с характерными точками объекта. В новом кадре гироскоп подсказывает,
- * где искать каждую точку, а сравнение фрагментов даёт точный сдвиг. Сдвиг всегда считается
- * от опорного кадра, поэтому ошибка не накапливается.
+ * где искать каждую точку, а сравнение фрагментов даёт точную ошибку подсказки. Она всегда
+ * считается от опорного кадра, поэтому не накапливается.
  */
 class VisualTracker {
 
-    class Measurement(val shift: Vec2, val inliers: Int, val tried: Int)
+    /** residual: ошибка предсказания; at: среднее место точек в опорном кадре. */
+    class Measurement(val residual: Vec2, val at: Vec2, val inliers: Int, val tried: Int)
 
-    private class Feature(val dir: Vec3, val pixel: Vec2)
-    private class Key(
-        val image: GrayImage,
-        val q: Quat,
-        val focal: Float,
-        val anchor: Vec3,
-        val features: List<Feature>,
-    )
+    private class Key(val image: GrayImage, val anchor: Anchor, val points: List<Vec2>)
 
     private var key: Key? = null
-    private var lastShift = Vec2.Zero
-    private var misses = 0
 
-    val anchor get() = key?.anchor
-    val featureCount get() = key?.features?.size ?: 0
+    /** Где в опорном кадре был центр рамки. */
+    val keyPoint get() = key?.anchor?.p ?: Vec2.Zero
+    val featureCount get() = key?.points?.size ?: 0
 
     /** Новый опорный кадр. region: область объекта в координатах экрана. */
-    fun setKey(img: GrayImage, q: Quat, focal: Float, anchor: Vec3, region: ScreenRect) {
+    fun setKey(img: GrayImage, anchor: Anchor, region: ScreenRect) {
         var points = findCorners(img, region)
         if (points.size < 14) {
             // Объект гладкий: берём точки и вокруг него.
             points = findCorners(img, region.scaled(1.8f))
         }
-        key = Key(img, q, focal, anchor, points.map {
-            Feature(q.toWorld(screenToRay(img.toScreen(it), focal)), it)
-        })
-        lastShift = Vec2.Zero
-        misses = 0
+        key = Key(img, anchor, points.map(img::toScreen))
     }
 
-    /** Сдвиг картинки относительно предсказания гироскопа или null, если уверенности нет. */
-    fun measure(img: GrayImage, q: Quat, focal: Float): Measurement? {
+    /**
+     * Ошибка предсказания в кадре t или null, если уверенности нет.
+     * drift: насколько объект уже сместился относительно опорного кадра; sigma: ожидаемая ошибка.
+     */
+    fun measure(img: GrayImage, camera: CameraModel, t: Long, drift: Vec2, sigma: Float): Measurement? {
         val k = key ?: return null
-        val radius = if (misses > 2) 18 else 10
+        val c = camera.calibration
+        val radius = (5 + 3.5f * sigma * img.w).toInt().coerceIn(8, 26)
+        val q = camera.rotation(t, c)
+        val focal = camera.focal(t, c)
+        val keyFocal = camera.focal1x * c.focalScale * k.anchor.zoom
+        fun toNow(p: Vec2) = rayToScreen(q.toDevice(k.anchor.q.toWorld(screenToRay(p, keyFocal))), focal)
+        fun toKey(p: Vec2) = rayToScreen(k.anchor.q.toDevice(q.toWorld(screenToRay(p, focal))), keyFocal)
+
         val step = 1f / img.w
-        val xs = FloatArray(k.features.size)
-        val ys = FloatArray(k.features.size)
+        val size = k.points.size
+        val xs = FloatArray(size)
+        val ys = FloatArray(size)
+        val from = arrayOfNulls<Vec2>(size)
         var found = 0
         var tried = 0
         val tpl = FloatArray(SIDE * SIDE)
-        for (f in k.features) {
-            val pred = rayToScreen(q.toDevice(f.dir), focal)
+        for (f in k.points) {
+            val pred = toNow(f + drift)
             val pp = img.toPixel(pred)
-            val cx = (pp.x + lastShift.x * img.w).roundToInt()
-            val cy = (pp.y + lastShift.y * img.w).roundToInt()
+            val cx = pp.x.roundToInt()
+            val cy = pp.y.roundToInt()
             val edge = HALF + 2
             if (cx < edge || cy < edge || cx >= img.w - edge || cy >= img.h - edge) continue
             tried++
 
             // Наклон и масштаб фрагмента между опорным и текущим кадром.
-            val kx = keyPixel(k, q, focal, pred + Vec2(step, 0f)) - f.pixel
-            val ky = keyPixel(k, q, focal, pred + Vec2(0f, step)) - f.pixel
-            if (!sampleTemplate(k.image, f.pixel, kx, ky, tpl)) continue
+            val base = toKey(pred)
+            val ax = (toKey(pred + Vec2(step, 0f)) - base) * img.w.toFloat()
+            val ay = (toKey(pred + Vec2(0f, step)) - base) * img.w.toFloat()
+            if (!sampleTemplate(k.image, k.image.toPixel(f), ax, ay, tpl)) continue
 
             val hit = search(img, tpl, cx, cy, radius) ?: continue
             xs[found] = (hit.x - pp.x) / img.w
             ys[found] = (hit.y - pp.y) / img.w
+            from[found] = f + drift
             found++
         }
         val need = max(6, (tried * 0.35f).toInt())
-        if (found >= need) {
-            val mx = median(xs, found)
-            val my = median(ys, found)
-            val tol = 1.6f / img.w
-            var sx = 0f
-            var sy = 0f
-            var n = 0
-            for (i in 0 until found) {
-                if (abs(xs[i] - mx) < tol && abs(ys[i] - my) < tol) {
-                    sx += xs[i]
-                    sy += ys[i]
-                    n++
-                }
-            }
-            if (n >= need) {
-                misses = 0
-                lastShift = Vec2(sx / n, sy / n)
-                return Measurement(lastShift, n, tried)
+        if (found < need) return null
+        val mx = median(xs, found)
+        val my = median(ys, found)
+        // Пока калибровка неточная, точки расходятся сильнее.
+        val tol = (1.6f + 0.12f * sigma * img.w) / img.w
+        var sum = Vec2.Zero
+        var at = Vec2.Zero
+        var n = 0
+        for (i in 0 until found) {
+            if (abs(xs[i] - mx) < tol && abs(ys[i] - my) < tol) {
+                sum += Vec2(xs[i], ys[i])
+                at += from[i]!!
+                n++
             }
         }
-        misses++
-        return null
+        if (n < need) return null
+        return Measurement(sum * (1f / n), at * (1f / n), n, tried)
     }
-
-    private fun keyPixel(k: Key, q: Quat, focal: Float, p: Vec2): Vec2 =
-        k.image.toPixel(rayToScreen(k.q.toDevice(q.toWorld(screenToRay(p, focal))), k.focal))
 
     /** Фрагмент опорного кадра с нулевым средним и единичной нормой. */
     private fun sampleTemplate(img: GrayImage, c: Vec2, ax: Vec2, ay: Vec2, out: FloatArray): Boolean {

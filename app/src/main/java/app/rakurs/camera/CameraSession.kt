@@ -85,7 +85,7 @@ class CameraSession(private val context: Context, private val engine: FramingEng
                 camera = cam
                 capture = shot
                 val zoom = cam.cameraInfo.zoomState.value
-                engine.focal1x = focalInWidths(cam.cameraInfo)
+                engine.camera.focal1x = focalInWidths(cam.cameraInfo)
                 engine.maxZoom = (zoom?.maxZoomRatio ?: 1f).coerceAtMost(MAX_ZOOM)
                 onReady(zoom?.minZoomRatio ?: 1f, engine.maxZoom, cam.cameraInfo.hasFlashUnit())
             } catch (e: Exception) {
