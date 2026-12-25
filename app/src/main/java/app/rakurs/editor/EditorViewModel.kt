@@ -27,6 +27,7 @@ data class EditorUi(
 class EditorViewModel(app: Application) : AndroidViewModel(app) {
     private val engine = PhotoEngine(app)
     private val labels = SceneLabels()
+    private val gallery = GallerySaver(app)
     private val state = MutableStateFlow(EditorUi())
     val ui = state.asStateFlow()
 
@@ -95,6 +96,29 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun fail(text: String) = state.update { it.copy(error = text, saving = false) }
 
+    fun save(onSaved: () -> Unit) {
+        val photo = file ?: return
+        val edit = state.value.edit
+        if (state.value.saving) return
+        state.update { it.copy(saving = true, error = null) }
+        viewModelScope.launch {
+            runCatching {
+                if (edit.isOriginal) {
+                    gallery.save(photo, null)
+                } else {
+                    val full = engine.render(edit, Int.MAX_VALUE)
+                    gallery.save(photo, full)
+                    full.recycle()
+                }
+            }.onSuccess {
+                state.update { it.copy(saving = false) }
+                delete()
+                onSaved()
+            }.onFailure { fail("Не сохранилось. Проверьте свободное место и доступ к памяти") }
+        }
+    }
+
+    /** Убирает рабочую копию снимка. */
     fun delete() {
         file?.delete()
         file = null

@@ -68,10 +68,11 @@ class MainActivity : ComponentActivity() {
                             CameraScreen(camera, onPhoto = { photo = it.path })
                         } else {
                             LaunchedEffect(path) { editor.open(File(path)) }
-                            EditorScreen(editor, onClose = {
-                                camera.restart()
+                            fun back(note: String?) {
+                                camera.restart(note)
                                 photo = null
-                            })
+                            }
+                            EditorScreen(editor, onSaved = { back("Сохранено в галерею") }, onClose = { back(null) })
                         }
                     }
                 }

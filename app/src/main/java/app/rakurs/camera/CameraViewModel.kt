@@ -122,7 +122,9 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Начать заново: рамка исчезает, зум возвращается к исходному. */
-    fun restart() {
+    fun restart(message: String? = null) {
+        note = message
+        noteUntil = SystemClock.uptimeMillis() + 3_000
         engine.reset()
         zoomTo(1f)
     }
@@ -132,13 +134,18 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         if (v.hasVibrator()) v.vibrate(VibrationEffect.createOneShot(35, VibrationEffect.DEFAULT_AMPLITUDE))
     }
 
+    /** Короткое сообщение вместо подсказки, например «Сохранено». */
+    private var note: String? = null
+    private var noteUntil = 0L
+
     private fun refresh() {
+        if (SystemClock.uptimeMillis() > noteUntil) note = null
         val o = engine.lastOverlay
         val phase = engine.currentPhase()
         val level = engine.levelAt(SystemClock.elapsedRealtimeNanos())
         state.update {
             it.copy(
-                phase = phase, aligned = o.aligned, hint = hint(phase, o),
+                phase = phase, aligned = o.aligned, hint = note?.takeIf { phase == Phase.IDLE } ?: hint(phase, o),
                 quarter = if (level === Leveling.Flat) it.quarter else level.quarter,
             )
         }

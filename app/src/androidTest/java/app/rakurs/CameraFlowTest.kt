@@ -1,6 +1,7 @@
 package app.rakurs
 
 import android.Manifest
+import android.provider.MediaStore
 import android.util.Log
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -13,6 +14,7 @@ import app.rakurs.core.Phase
 import app.rakurs.core.ScreenBox
 import app.rakurs.core.Vec2
 import app.rakurs.editor.Looks
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -38,6 +40,15 @@ class CameraFlowTest {
         val o = device.wait(Until.findObject(By.desc(label)), 5_000)
         assertNotNull("Нет кнопки «$label»", o)
         o.click()
+    }
+
+    private fun photos(): Set<String> {
+        val c = inst.targetContext.contentResolver.query(
+            MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+            arrayOf(MediaStore.Images.Media.RELATIVE_PATH, MediaStore.Images.Media.DISPLAY_NAME, MediaStore.Images.Media.WIDTH, MediaStore.Images.Media.HEIGHT),
+            null, null, null,
+        )!!
+        return c.use { generateSequence { if (it.moveToNext()) "${it.getString(0)}${it.getString(1)} ${it.getInt(2)}x${it.getInt(3)}" else null }.toSet() }
     }
 
     private fun tapText(text: String) {
@@ -85,7 +96,7 @@ class CameraFlowTest {
                 shot("03_swing_b")
                 waitFor(4_500) { report(activity); false }
             }
-            Log.i("RAKURS", "clock=${engine.camera.calibration.offsetNs / 1_000_000} ms")
+            Log.i("RAKURS", "clock=${engine.camera.calibration.offsetNs / 1_000_000} ms, focal x${engine.camera.calibration.focalScale}")
             val steps = ArrayList<Phase>()
             var n = 0
             val done = waitFor(60_000) {
@@ -126,6 +137,16 @@ class CameraFlowTest {
             tap("Отменить")
             Thread.sleep(900)
             shot("12_undo")
+
+            tap("Повторить")
+            tap("Повторить")
+            val before = photos()
+            tapText("Сохранить")
+            assertTrue("Не вернулись в камеру", waitFor(20_000) { activity.camera.ui.value.hint.startsWith("Сохранено") })
+            shot("13_saved")
+            val after = photos()
+            Log.i("RAKURS", "GALLERY ${after - before}")
+            assertEquals("Результат и оригинал в галерее", 2, (after - before).size)
         }
     }
 

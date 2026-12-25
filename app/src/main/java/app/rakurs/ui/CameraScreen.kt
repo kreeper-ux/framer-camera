@@ -44,6 +44,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -123,7 +125,7 @@ fun CameraScreen(vm: CameraViewModel, onPhoto: (File) -> Unit) {
             )
             Shutter(ready = ui.phase == Phase.READY && ui.aligned, busy = ui.countdown > 0) { vm.shutter(onPhoto) }
             IconAction(
-                Icons.Restart, "Начать заново", vm::restart, Modifier.rotate(turn),
+                Icons.Restart, "Начать заново", { vm.restart() }, Modifier.rotate(turn),
                 enabled = ui.phase != Phase.IDLE, iconSize = 28.dp,
             )
         }
@@ -257,7 +259,8 @@ private fun Shutter(ready: Boolean, busy: Boolean, onClick: () -> Unit) {
     val inner by animateDpAsState(if (busy) 28.dp else 60.dp, label = "inner")
     Box(
         Modifier.size(78.dp).border(3.dp, ring, CircleShape)
-            .clickable(source, null, onClickLabel = "Снять", role = Role.Button, onClick = onClick),
+            .semantics { contentDescription = "Снять" }
+            .clickable(source, null, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Box(Modifier.size(inner).scale(core).clip(CircleShape).background(Color.White))

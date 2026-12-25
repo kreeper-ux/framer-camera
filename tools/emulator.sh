@@ -14,6 +14,7 @@ kill $STEER
 adb logcat -d > out/logcat.txt
 grep -E "RAKURS|AndroidRuntime|FATAL" out/logcat.txt > out/app.log
 adb pull /sdcard/Android/data/app.rakurs.camera/files/shots out/ || true
+adb pull /sdcard/Pictures/Rakurs out/gallery || true
 tail -40 out/instrument.log
 tail -60 out/steer.log
 cut -c1-220 out/app.log | tail -120

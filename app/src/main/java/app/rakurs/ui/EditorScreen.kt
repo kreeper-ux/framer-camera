@@ -1,7 +1,12 @@
 package app.rakurs.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
@@ -58,6 +63,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -70,6 +76,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.rakurs.core.LookId
 import app.rakurs.editor.Edit
@@ -86,11 +93,12 @@ import kotlin.math.roundToInt
 private enum class Tab(val title: String) { LOOKS("Образы"), ADJUST("Коррекция"), EFFECTS("Эффекты"), FRAMES("Рамки") }
 
 @Composable
-fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit) {
+fun EditorScreen(vm: EditorViewModel, onSaved: () -> Unit, onClose: () -> Unit) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableStateOf(Tab.LOOKS) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
-    BackHandler { confirmDelete = true }
+    val save = rememberSave { vm.save(onSaved) }
+    BackHandler(enabled = !ui.saving) { confirmDelete = true }
 
     Column(Modifier.fillMaxSize().background(Ink).safeDrawingPadding()) {
         Photo(ui, Modifier.weight(1f).fillMaxWidth().padding(16.dp))
@@ -128,12 +136,12 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit) {
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconAction(Icons.Trash, "Удалить", { confirmDelete = true })
+            IconAction(Icons.Trash, "Удалить", { confirmDelete = true }, enabled = !ui.saving)
             Spacer(Modifier.weight(1f))
             IconAction(Icons.Undo, "Отменить", vm::undo, enabled = ui.canUndo)
             IconAction(Icons.Redo, "Повторить", vm::redo, enabled = ui.canRedo)
             Spacer(Modifier.weight(1f))
-            SaveButton(busy = ui.saving, enabled = ui.preview != null && !ui.saving) { }
+            SaveButton(busy = ui.saving, enabled = ui.preview != null && !ui.saving, onClick = save)
         }
     }
 
@@ -145,6 +153,21 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit) {
             onClose()
         },
     )
+}
+
+/** До Android 10 для записи в галерею нужно разрешение, дальше нет. */
+@Composable
+private fun rememberSave(save: () -> Unit): () -> Unit {
+    val context = LocalContext.current
+    val latest by rememberUpdatedState(save)
+    // При отказе запись не удастся, и редактор покажет понятную ошибку.
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { latest() }
+    return {
+        val permission = Manifest.permission.WRITE_EXTERNAL_STORAGE
+        val need = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+            ContextCompat.checkSelfPermission(context, permission) != PackageManager.PERMISSION_GRANTED
+        if (need) ask.launch(permission) else latest()
+    }
 }
 
 @Composable
