@@ -17,4 +17,8 @@ adb logcat -d > $OUT/logcat.txt
 grep -E "FATAL EXCEPTION|AndroidRuntime: |MissingPermission|NoSuchMethod|ClassNotFound" $OUT/logcat.txt | grep -vE "START com|Calling main|default boot|lock profiling" > $OUT/app.log
 adb shell find /sdcard/Pictures/Rakurs -type f > $OUT/instrument.log
 cat $OUT/app.log $OUT/instrument.log
+# Чёрный экран вместо камеры сжимается почти в ноль, живая картинка занимает сотни килобайт.
+for f in 1_camera 2_frame 4_saved; do
+  [ "$(stat -c %s $OUT/$f.png)" -gt 250000 ] || { echo "Превью пустое: $f"; exit 1; }
+done
 grep -q Rakurs_ $OUT/instrument.log && ! grep -q "FATAL EXCEPTION" $OUT/app.log

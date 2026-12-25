@@ -40,6 +40,8 @@ android {
     }
     buildFeatures.compose = true
     androidResources.localeFilters += listOf("ru", "en")
+    // Библиотеки ML Kit сжимаются внутри APK: файл для скачивания заметно меньше.
+    packaging.jniLibs.useLegacyPackaging = true
     packaging.resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
 }
 

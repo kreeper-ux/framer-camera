@@ -52,6 +52,7 @@ class AutoZoomTest {
             assertTrue("Камера не открылась", waitFor(20_000) { vm.ui.value.zoomSteps.isNotEmpty() })
             Thread.sleep(3_000)
             shot("1_camera")
+            assertPreviewVisible(File(dir, "z_1_camera.png"))
             Log.i("RAKURS", "ZOOMS ${vm.ui.value.zoomSteps} gyro=${vm.engine.hasRotation}")
 
             device.wait(Until.findObject(By.desc("Найти лучший кадр")), 5_000).click()

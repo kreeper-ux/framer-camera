@@ -3,6 +3,7 @@ package app.rakurs
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.PixelFormat
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
@@ -57,6 +58,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Превью лежит под окном и видно сквозь него, см. PreviewHost.
+        window.setFormat(PixelFormat.TRANSLUCENT)
         val black = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         enableEdgeToEdge(black, black)
         setContent {
