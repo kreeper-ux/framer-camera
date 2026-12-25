@@ -82,12 +82,25 @@ jobs:
           ram-size: 4096M
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back virtualscene -grpc 8554
-          script: bash tools/emulator.sh
+          script: bash tools/emulator.sh CameraFlowTest flow
+
+      - name: Прогон на Android 9 с зумом
+        if: always()
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 28
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          ram-size: 3072M
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back emulated -grpc 8554
+          script: bash tools/emulator.sh AutoZoomTest zoom
       - name: Снимки в ветку ci-output
         if: always()
         run: |
           [ -d out ] || exit 0
-          cd out && gzip -f logcat.txt
+          cd out && gzip -f */logcat.txt
           git init -q && git checkout -q -b ci-output && git add -A
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Снимки ${{ github.sha }}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-output
