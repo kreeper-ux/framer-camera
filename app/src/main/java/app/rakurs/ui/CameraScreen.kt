@@ -126,7 +126,7 @@ fun CameraScreen(vm: CameraViewModel, onPhoto: (File) -> Unit) {
 
 @Composable
 private fun Badge(text: String, modifier: Modifier) {
-    Text(text, modifier.padding(end = 9.dp, bottom = 7.dp), Accent, 10.sp, fontWeight = FontWeight.SemiBold)
+    Text(text, modifier.padding(end = 9.dp, bottom = 7.dp), color = Accent, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
 }
 
 /** Одна строка подсказки, меняется мягко. */
