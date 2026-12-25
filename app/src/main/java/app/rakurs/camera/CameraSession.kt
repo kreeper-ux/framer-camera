@@ -36,6 +36,7 @@ class CameraSession(private val context: Context, private val engine: FramingEng
 
     private val main = ContextCompat.getMainExecutor(context)
     private val analysisExecutor = Executors.newSingleThreadExecutor()
+    private var provider: ProcessCameraProvider? = null
     private var camera: Camera? = null
     private var capture: ImageCapture? = null
 
@@ -56,6 +57,7 @@ class CameraSession(private val context: Context, private val engine: FramingEng
         future.addListener({
             try {
                 val provider = future.get()
+                this.provider = provider
                 val preview = buildPreview()
                 val shot = ImageCapture.Builder()
                     .setResolutionSelector(ratio43().build())
@@ -92,6 +94,13 @@ class CameraSession(private val context: Context, private val engine: FramingEng
                 onError(e)
             }
         }, main)
+    }
+
+    /** Пока открыт редактор, камера выключена и не тратит батарею. */
+    fun unbind() {
+        provider?.unbindAll()
+        camera = null
+        capture = null
     }
 
     @OptIn(ExperimentalCamera2Interop::class)

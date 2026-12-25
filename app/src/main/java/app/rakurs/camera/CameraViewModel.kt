@@ -96,6 +96,8 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         )
     }
 
+    fun unbind() = session.unbind()
+
     fun resume() {
         rotation.start()
         watchJob = viewModelScope.launch {
@@ -109,6 +111,8 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
     fun pause() {
         watchJob?.cancel()
         rotation.stop()
+        // После паузы датчик может начать отсчёт поворота заново, старая рамка потеряет место.
+        engine.reset()
         val c = engine.camera.calibration
         prefs.edit { putFloat("offset", c.offsetSec).putFloat("focal", c.logFocal) }
         cancelCountdown()
@@ -160,7 +164,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         Phase.GUIDING -> {
             val b = o.box
             if (b != null && b.center.length() < 0.12f && abs(b.roll) > 0.06f) "Выровняйте наклон телефона"
-            else "Поверните телефон, чтобы крестик попал в рамку"
+            else "Поверните телефон: крестик на жёлтую точку"
         }
     }
 

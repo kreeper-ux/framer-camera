@@ -5,6 +5,8 @@ import android.graphics.Bitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.rakurs.core.LookId
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -33,6 +35,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
 
     private var history = History(Edit())
     private var file: File? = null
+    private var loading: Job? = null
     private val redraw = Channel<Unit>(Channel.CONFLATED)
 
     // Картинка на экране не должна меняться под рукой у системы, поэтому чередуем три.
@@ -57,20 +60,28 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         file = photo
         history = History(Edit())
         state.value = EditorUi()
-        viewModelScope.launch {
-            runCatching {
+        loading?.cancel()
+        loading = viewModelScope.launch {
+            try {
                 val small = engine.load(photo)
                 val original = engine.render(Edit(), PREVIEW_SIDE)
                 state.update { it.copy(original = original, preview = original) }
-                // Образ по сюжету применяется сразу, отмена возвращает исходный снимок.
+                launch {
+                    for (l in Looks) {
+                        val t = engine.render(Edit(look = l.id), THUMB_SIDE)
+                        state.update { it.copy(thumbs = it.thumbs + (l.id to t)) }
+                    }
+                }
+                // Образ по сюжету применяется сразу, если пользователь ещё ничего не выбрал сам.
+                // Отмена возвращает исходный снимок.
                 val look = labels.suggest(small)
                 state.update { it.copy(suggested = look) }
-                commit(state.value.edit.copy(look = look))
-                for (l in Looks) {
-                    val t = engine.render(Edit(look = l.id), THUMB_SIDE)
-                    state.update { it.copy(thumbs = it.thumbs + (l.id to t)) }
-                }
-            }.onFailure { fail("Снимок не открылся") }
+                if (state.value.edit == Edit() && !history.canRedo) commit(Edit(look = look))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                fail("Снимок не открылся")
+            }
         }
     }
 
@@ -120,6 +131,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Убирает рабочую копию снимка. */
     fun delete() {
+        loading?.cancel()
         file?.delete()
         file = null
     }

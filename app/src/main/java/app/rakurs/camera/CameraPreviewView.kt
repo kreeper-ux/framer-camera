@@ -32,7 +32,7 @@ class CameraPreviewView(
     private lateinit var program: GlProgram
     private lateinit var quad: FullScreenQuad
     private var texture = 0
-    private var surfaceTexture: SurfaceTexture? = null
+    @Volatile private var surfaceTexture: SurfaceTexture? = null
     private var request: SurfaceRequest? = null
     private var contextReady = false
     private val matrix = FloatArray(16)
@@ -72,12 +72,11 @@ class CameraPreviewView(
         st.setOnFrameAvailableListener { requestRender() }
         val surface = Surface(st)
         surfaceTexture = st
+        // Поток GL к этому моменту мог уже завершиться, поэтому освобождаем сразу здесь.
         r.provideSurface(surface, { it.run() }) {
+            if (surfaceTexture === st) surfaceTexture = null
             surface.release()
-            queueEvent {
-                if (surfaceTexture === st) surfaceTexture = null
-                st.release()
-            }
+            st.release()
         }
         lastRequest = r
     }

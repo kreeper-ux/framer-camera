@@ -9,15 +9,10 @@ import app.rakurs.core.FramingEngine
 import app.rakurs.core.GrayImage
 import app.rakurs.core.Phase
 import app.rakurs.core.ScanFrame
-import app.rakurs.core.Subject
 
 /** Раздаёт кадры камеры: при сканировании детекторам, при наведении трекеру. */
 class FrameAnalyzer(private val engine: FramingEngine) : ImageAnalysis.Analyzer, AutoCloseable {
     private val detector by lazy { SceneDetector() }
-
-    /** Находки последнего сканирования: по ним редактор угадывает сюжет. */
-    @Volatile var lastSubjects: List<Subject> = emptyList()
-        private set
 
     /** Запись кадров для проверки трекера в тестах. */
     @VisibleForTesting
@@ -32,7 +27,6 @@ class FrameAnalyzer(private val engine: FramingEngine) : ImageAnalysis.Analyzer,
             val media = image.image ?: return@use
             val gray = image.toGray()
             val found = detector.detect(media, image.imageInfo.rotationDegrees, engine.levelAt(time).quarter)
-            lastSubjects = found
             engine.onScanFrame(ScanFrame(time, gray, found))
         } else {
             val gray = image.toGray()

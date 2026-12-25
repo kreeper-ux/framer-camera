@@ -102,7 +102,10 @@ fun CameraScreen(vm: CameraViewModel, onPhoto: (File) -> Unit) {
             AndroidView(
                 factory = { ctx -> CameraPreviewView(ctx, vm.engine).also { vm.bind(owner, it) } },
                 modifier = Modifier.fillMaxSize(),
-                onRelease = { it.onPause() },
+                onRelease = {
+                    vm.unbind()
+                    it.onPause()
+                },
             )
             Box(Modifier.fillMaxSize().frameGestures(vm))
             Countdown(ui.countdown)

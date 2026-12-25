@@ -1,6 +1,8 @@
 package app.rakurs.core
 
+import kotlin.math.abs
 import kotlin.math.exp
+import kotlin.math.ln
 import kotlin.math.sqrt
 
 /**
@@ -43,6 +45,7 @@ class AnchorFilter(private val camera: CameraModel) {
     private val n = 4
     private var cov = Array(n) { DoubleArray(n) }
     private var lastTime = 0L
+    private var lastZoom = 1f
     lateinit var anchor: Anchor
         private set
 
@@ -53,6 +56,9 @@ class AnchorFilter(private val camera: CameraModel) {
 
     /** Новый опорный кадр. Калибровка сохраняется, место объекта считается точным. */
     fun start(t: Long, a: Anchor) {
+        // При другом зуме может включиться другой объектив, у него своя погрешность.
+        if (abs(ln(a.zoom / lastZoom)) > 0.2f) cov[1][1] += sq(0.1)
+        lastZoom = a.zoom
         anchor = a
         lastTime = t
         for (i in 0 until n) for (j in 2 until n) {
