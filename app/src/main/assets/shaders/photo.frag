@@ -52,7 +52,7 @@ vec3 adjust(vec3 c) {
     float l = dot(c, LUMA);
     float sh = pow(1.0 - l, 3.0) * uShadows;
     float hi = pow(l, 2.5) * uHighlights;
-    float target = clamp(l + sh * (uShadows > 0.0 ? 0.42 * sqrt(l) + 0.02 : 0.5 * l) + hi * (uHighlights > 0.0 ? 0.35 * (1.0 - l) + 0.1 : 0.38), 0.0, 1.0);
+    float target = clamp(l + sh * (uShadows > 0.0 ? 0.42 * sqrt(l) + 0.02 : 0.5 * l) + hi * (uHighlights > 0.0 ? 0.35 * (1.0 - l) + 0.1 : 0.28), 0.0, 1.0);
     c = clamp(c * (target + 0.002) / (l + 0.002), 0.0, 1.0);
     c = contrast(c, uContrast * 0.85);
     if (uWarmth != 0.0) {
@@ -110,7 +110,7 @@ vec3 photo(vec2 uv) {
     c = look(c, p);
     if (uVignette > 0.0) {
         float r = length((uv - 0.5) * size / length(size) * 2.0);
-        c *= 1.0 - uVignette * 0.85 * smoothstep(0.35, 1.08, r);
+        c *= 1.0 - uVignette * 0.72 * smoothstep(0.35, 1.08, r);
     }
     if (uGrain > 0.0) {
         float n = noise(p * 900.0) * 0.6 + noise(p * 520.0 + 17.0) * 0.4 - 0.5;
@@ -134,7 +134,7 @@ vec3 frame(vec2 uv) {
         vec3 c = vec3(0.972, 0.962, 0.938);
         c -= 0.022 * noise(px / unit * 380.0) + 0.012 * noise(px / unit * 40.0);
         float d = roundBox(px - a - s * 0.5, s * 0.5, 0.0);
-        return c * (1.0 - 0.2 * exp(-d / (unit * 0.005)));
+        return c * (1.0 - 0.2 * exp(-max(d, 0.0) / (unit * 0.005)));
     }
     // Плёнка: перфорация идёт вдоль длинной стороны кадра.
     bool tall = s.y >= s.x;

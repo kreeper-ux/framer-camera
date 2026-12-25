@@ -13,6 +13,10 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -26,6 +30,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,13 +43,17 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import app.rakurs.camera.CameraViewModel
+import app.rakurs.editor.EditorViewModel
 import app.rakurs.ui.Accent
 import app.rakurs.ui.CameraScreen
+import app.rakurs.ui.EditorScreen
 import app.rakurs.ui.Ink
 import app.rakurs.ui.RakursTheme
+import java.io.File
 
 class MainActivity : ComponentActivity() {
     internal val camera: CameraViewModel by viewModels()
+    internal val editor: EditorViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -53,7 +62,18 @@ class MainActivity : ComponentActivity() {
         setContent {
             RakursTheme {
                 CameraPermission {
-                    CameraScreen(camera, onPhoto = {})
+                    var photo by rememberSaveable { mutableStateOf<String?>(null) }
+                    AnimatedContent(photo, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "screen") { path ->
+                        if (path == null) {
+                            CameraScreen(camera, onPhoto = { photo = it.path })
+                        } else {
+                            LaunchedEffect(path) { editor.open(File(path)) }
+                            EditorScreen(editor, onClose = {
+                                camera.restart()
+                                photo = null
+                            })
+                        }
+                    }
                 }
             }
         }

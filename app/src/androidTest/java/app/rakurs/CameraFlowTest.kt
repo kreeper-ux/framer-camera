@@ -12,6 +12,7 @@ import androidx.test.uiautomator.Until
 import app.rakurs.core.Phase
 import app.rakurs.core.ScreenBox
 import app.rakurs.core.Vec2
+import app.rakurs.editor.Looks
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -39,6 +40,16 @@ class CameraFlowTest {
         o.click()
     }
 
+    private fun tapText(text: String) {
+        val o = device.wait(Until.findObject(By.text(text)), 3_000) ?: run {
+            // Плитка за краем ряда: прокручиваем.
+            device.swipe(device.displayWidth * 3 / 4, device.displayHeight * 72 / 100, device.displayWidth / 5, device.displayHeight * 72 / 100, 30)
+            device.wait(Until.findObject(By.text(text)), 3_000)
+        }
+        assertNotNull("Нет «$text»", o)
+        o!!.click()
+    }
+
     private fun report(a: MainActivity): Phase {
         val o = a.camera.engine.lastOverlay
         val b = o.box
@@ -53,7 +64,7 @@ class CameraFlowTest {
             scenario.onActivity { activity = it }
             Thread.sleep(6_000)
             shot("01_camera")
-            Log.i("RAKURS", "ZOOMS ${activity.camera.ui.value.zoomSteps} focal=${activity.camera.engine.focal1x} gyro=${activity.camera.engine.hasRotation}")
+            Log.i("RAKURS", "ZOOMS ${activity.camera.ui.value.zoomSteps} focal=${activity.camera.engine.camera.focal1x} gyro=${activity.camera.engine.hasRotation}")
             tap("Найти лучший кадр")
             Thread.sleep(500)
             shot("02_scan")
@@ -74,7 +85,7 @@ class CameraFlowTest {
                 shot("03_swing_b")
                 waitFor(4_500) { report(activity); false }
             }
-            Log.i("RAKURS", "clock=${engine.clock.offsetNs / 1_000_000} ms")
+            Log.i("RAKURS", "clock=${engine.camera.calibration.offsetNs / 1_000_000} ms")
             val steps = ArrayList<Phase>()
             var n = 0
             val done = waitFor(60_000) {
@@ -86,7 +97,35 @@ class CameraFlowTest {
             Log.i("RAKURS", "PHASES $steps done=$done")
             Thread.sleep(800)
             shot("05_ready")
-            assertTrue("Кадр не выбран: $steps", steps.isNotEmpty())
+            assertTrue("Рамка не наведена: $steps", done)
+
+            tap("Снять")
+            waitFor(20_000) { activity.editor.ui.value.thumbs.size == Looks.size }
+            Log.i("RAKURS", "EDITOR ${activity.editor.ui.value.suggested} ${activity.editor.ui.value.error}")
+            Thread.sleep(800)
+            shot("06_looks")
+            tapText("Газетный")
+            Thread.sleep(900)
+            shot("07_news")
+            tapText("Коррекция")
+            Thread.sleep(600)
+            shot("08_adjust")
+            tapText("Эффекты")
+            Thread.sleep(600)
+            shot("09_effects")
+            tapText("Рамки")
+            Thread.sleep(600)
+            tapText("Полароид")
+            Thread.sleep(900)
+            shot("10_polaroid")
+            tapText("Плёнка")
+            Thread.sleep(900)
+            shot("11_film")
+            tap("Отменить")
+            tap("Отменить")
+            tap("Отменить")
+            Thread.sleep(900)
+            shot("12_undo")
         }
     }
 

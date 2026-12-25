@@ -25,7 +25,8 @@ def rotate(v):
 
 print("старт", rotation(), flush=True)
 base = rotation()
-yaw = pitch = 0.0
+yaw = pitch = tilt = prev_roll = 0.0
+side = -1
 SWING = 9.0
 log = subprocess.Popen(["adb", "logcat", "-s", "RAKURS:I", "-v", "raw"], stdout=subprocess.PIPE, text=True)
 last = 0
@@ -38,7 +39,7 @@ for line in log.stdout:
     if not m or time.time() - last < 0.08:
         continue
     last = time.time()
-    phase, x, y = m[1], float(m[2]), float(m[3])
+    phase, x, y, roll = m[1], float(m[2]), float(m[3]), math.degrees(float(m[5]))
     if swing_from is None:
         continue
     t = time.time() - swing_from
@@ -52,6 +53,10 @@ for line in log.stdout:
         k = 4.0
         yaw -= max(-1.0, min(1.0, x * k))
         pitch -= max(-1.0, min(1.0, y * k))
-        v = [base[0] + pitch, base[1] + yaw, base[2]]
+        if abs(roll) > abs(prev_roll) + 0.3:
+            side = -side
+        prev_roll = roll
+        tilt += side * max(-0.5, min(0.5, roll * 0.2))
+        v = [base[0] + pitch, base[1] + yaw, base[2] + tilt]
         rotate(v)
         print(phase, round(x, 3), round(y, 3), [round(a, 2) for a in v], flush=True)
