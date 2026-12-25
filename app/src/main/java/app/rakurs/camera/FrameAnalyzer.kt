@@ -1,10 +1,12 @@
 package app.rakurs.camera
 
 import androidx.annotation.OptIn
+import androidx.annotation.VisibleForTesting
 import androidx.camera.core.ExperimentalGetImage
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import app.rakurs.core.FramingEngine
+import app.rakurs.core.GrayImage
 import app.rakurs.core.Phase
 import app.rakurs.core.ScanFrame
 import app.rakurs.core.Subject
@@ -16,6 +18,10 @@ class FrameAnalyzer(private val engine: FramingEngine) : ImageAnalysis.Analyzer,
     /** Находки последнего сканирования: по ним редактор угадывает сюжет. */
     @Volatile var lastSubjects: List<Subject> = emptyList()
         private set
+
+    /** Запись кадров для проверки трекера в тестах. */
+    @VisibleForTesting
+    @Volatile internal var onFrame: ((timeNs: Long, rawNs: Long, image: GrayImage) -> Unit)? = null
 
     @OptIn(ExperimentalGetImage::class)
     override fun analyze(image: ImageProxy) = image.use {
@@ -29,7 +35,9 @@ class FrameAnalyzer(private val engine: FramingEngine) : ImageAnalysis.Analyzer,
             lastSubjects = found
             engine.onScanFrame(ScanFrame(time, gray, found))
         } else {
-            engine.onTrackFrame(time, image.toGray())
+            val gray = image.toGray()
+            onFrame?.invoke(time, image.imageInfo.timestamp, gray)
+            engine.onTrackFrame(time, gray)
         }
     }
 

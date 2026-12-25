@@ -65,9 +65,15 @@ class CameraFlowTest {
             engine.adjust(ScreenBox(Vec2(0.2f, 0.12f), 0.92f, 0f))
             Thread.sleep(400)
             shot("03_adjust")
-            engine.endAdjust()
-            Log.i("RAKURS", "SWING")
-            waitFor(10_500) { report(activity); false }
+            Recorder(inst.targetContext, activity.camera.analyzer, File(dir, "swing.bin")).use {
+                engine.endAdjust()
+                Log.i("RAKURS", "SWING")
+                waitFor(2_500) { report(activity); false }
+                shot("03_swing_a")
+                waitFor(2_500) { report(activity); false }
+                shot("03_swing_b")
+                waitFor(4_500) { report(activity); false }
+            }
             Log.i("RAKURS", "clock=${engine.clock.offsetNs / 1_000_000} ms")
             val steps = ArrayList<Phase>()
             var n = 0

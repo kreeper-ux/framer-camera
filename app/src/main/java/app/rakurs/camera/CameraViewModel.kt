@@ -49,7 +49,7 @@ const val HINT_IDLE = "Нажмите ✨, и я найду лучший кад�
 
 class CameraViewModel(app: Application) : AndroidViewModel(app) {
     val engine = FramingEngine()
-    private val analyzer = FrameAnalyzer(engine)
+    internal val analyzer = FrameAnalyzer(engine)
     private val session = CameraSession(app, engine)
     private val rotation = RotationSource(app, engine)
     private val state = MutableStateFlow(CameraUi())
