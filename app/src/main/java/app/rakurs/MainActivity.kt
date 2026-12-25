@@ -44,7 +44,7 @@ import app.rakurs.ui.Ink
 import app.rakurs.ui.RakursTheme
 
 class MainActivity : ComponentActivity() {
-    private val camera: CameraViewModel by viewModels()
+    internal val camera: CameraViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

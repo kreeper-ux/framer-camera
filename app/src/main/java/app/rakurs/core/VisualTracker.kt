@@ -30,15 +30,8 @@ class VisualTracker {
     private var lastShift = Vec2.Zero
     private var misses = 0
 
-    val hasKey get() = key != null
     val anchor get() = key?.anchor
     val featureCount get() = key?.features?.size ?: 0
-
-    fun reset() {
-        key = null
-        lastShift = Vec2.Zero
-        misses = 0
-    }
 
     /** Новый опорный кадр. region: область объекта в координатах экрана. */
     fun setKey(img: GrayImage, q: Quat, focal: Float, anchor: Vec3, region: ScreenRect) {

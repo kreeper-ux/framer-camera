@@ -1,6 +1,7 @@
 package app.rakurs.camera
 
 import android.app.Application
+import android.os.SystemClock
 import android.view.Surface
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.Preview
@@ -8,6 +9,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.viewModelScope
 import app.rakurs.core.FramingEngine
+import app.rakurs.core.Leveling
+import app.rakurs.core.Overlay
+import app.rakurs.core.Phase
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,6 +27,10 @@ enum class Flash(val mode: Int) {
 }
 
 data class CameraUi(
+    val phase: Phase = Phase.IDLE,
+    val aligned: Boolean = false,
+    /** Как держат телефон: 0 портрет, 1 и -1 альбомная. */
+    val quarter: Int = 0,
     val zoom: Float = 1f,
     val zoomSteps: List<Float> = emptyList(),
     val flash: Flash = Flash.OFF,
@@ -31,12 +39,15 @@ data class CameraUi(
     val timer: Int = 0,
     val countdown: Int = 0,
     val capturing: Boolean = false,
-    val hint: String = "",
+    val hint: String = HINT_IDLE,
     val error: String? = null,
 )
 
+const val HINT_IDLE = "Нажмите ✨, и я найду лучший кадр"
+
 class CameraViewModel(app: Application) : AndroidViewModel(app) {
     val engine = FramingEngine()
+    private val analyzer = FrameAnalyzer(engine)
     private val session = CameraSession(app, engine)
     private val rotation = RotationSource(app, engine)
     private val state = MutableStateFlow(CameraUi())
@@ -46,10 +57,22 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
     private var maxZoom = 1f
     private var zoomJob: Job? = null
     private var shotJob: Job? = null
+    private var watchJob: Job? = null
+
+    init {
+        engine.listener = object : FramingEngine.Listener {
+            // Вызывается из потоков камеры и видеокарты.
+            override fun onPhase(phase: Phase) {
+                viewModelScope.launch { refresh() }
+            }
+
+            override fun onAligned(targetZoom: Float) = Unit
+        }
+    }
 
     fun bind(owner: LifecycleOwner, surface: Preview.SurfaceProvider) {
         session.bind(
-            owner, surface, null,
+            owner, surface, analyzer,
             onReady = { min, max, flash ->
                 minZoom = min
                 maxZoom = max
@@ -59,11 +82,61 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         )
     }
 
-    fun resume() = rotation.start()
+    fun resume() {
+        rotation.start()
+        watchJob = viewModelScope.launch {
+            while (true) {
+                refresh()
+                delay(120)
+            }
+        }
+    }
+
     fun pause() {
+        watchJob?.cancel()
         rotation.stop()
         cancelCountdown()
     }
+
+    // region Кадрирование
+
+    fun scan() {
+        zoomJob?.cancel()
+        engine.startScan()
+    }
+
+    /** Начать заново: рамка исчезает, зум возвращается к исходному. */
+    fun restart() {
+        engine.reset()
+        zoomTo(1f)
+    }
+
+    private fun refresh() {
+        val o = engine.lastOverlay
+        val phase = engine.currentPhase()
+        val level = engine.levelAt(SystemClock.elapsedRealtimeNanos())
+        state.update {
+            it.copy(
+                phase = phase, aligned = o.aligned, hint = hint(phase, o),
+                quarter = if (level === Leveling.Flat) it.quarter else level.quarter,
+            )
+        }
+    }
+
+    private fun hint(phase: Phase, o: Overlay): String = when (phase) {
+        Phase.IDLE -> HINT_IDLE
+        Phase.SCANNING -> "Ищу лучший кадр, держите телефон ровно"
+        Phase.ADJUSTING -> "Отпустите, и рамка закрепится на объекте"
+        Phase.ZOOMING -> "Приближаю"
+        Phase.READY -> if (o.aligned) "Готово, снимайте" else "Верните крестик в центр рамки"
+        Phase.GUIDING -> {
+            val b = o.box
+            if (b != null && b.center.length() < 0.12f && abs(b.roll) > 0.06f) "Выровняйте наклон телефона"
+            else "Поверните телефон, чтобы крестик попал в рамку"
+        }
+    }
+
+    // endregion
 
     // region Зум
 
@@ -117,7 +190,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
             val dir = File(getApplication<Application>().filesDir, "shots").apply { mkdirs() }
             val file = File(dir, "shot_${System.currentTimeMillis()}.jpg")
             session.takePhoto(
-                file, Surface.ROTATION_0,
+                file, photoRotation(state.value.quarter),
                 onSaved = {
                     state.update { it.copy(capturing = false) }
                     onPhoto(file)
@@ -136,9 +209,17 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
     override fun onCleared() {
         rotation.stop()
         session.close()
+        analyzer.close()
     }
 
     companion object {
+        private fun photoRotation(quarter: Int) = when (quarter) {
+            1 -> Surface.ROTATION_90
+            -1 -> Surface.ROTATION_270
+            2 -> Surface.ROTATION_180
+            else -> Surface.ROTATION_0
+        }
+
         /** Только те значения, которые телефон действительно умеет. */
         fun zoomSteps(min: Float, max: Float): List<Float> {
             val wide = if (min < 0.95f) listOf(if (abs(min - 0.5f) < 0.06f) 0.5f.coerceAtLeast(min) else min) else emptyList()

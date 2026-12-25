@@ -136,3 +136,19 @@ class ComposerTest {
         assertEquals(1, out.size)
     }
 }
+
+class BoxResizeTest {
+    @Test
+    fun oppositeCornerStays() {
+        val b = app.rakurs.core.ScreenBox(Vec2(0.1f, -0.05f), 0.5f, 0.2f)
+        val corner = Vec2(1f, 1f)
+        val fixed = b.fromLocal(Vec2(-b.width / 2, -b.height / 2))
+        val p = b.fromLocal(Vec2(0.15f, 0.15f * FRAME_ASPECT))
+        val r = b.resize(corner, p, 0.1f, 1f)
+        val after = r.fromLocal(Vec2(-r.width / 2, -r.height / 2))
+        assertTrue((after - fixed).length() < 1e-4f)
+        assertEquals(0.4f, r.width, 1e-3f)
+        assertEquals(corner, b.cornerAt(b.fromLocal(Vec2(b.width / 2 - 0.02f, b.height / 2)), 0.08f))
+        assertNull(b.cornerAt(b.center, 0.08f))
+    }
+}

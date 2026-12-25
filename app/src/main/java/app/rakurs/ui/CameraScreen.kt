@@ -10,14 +10,17 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,7 +38,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
@@ -51,6 +56,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.rakurs.camera.CameraPreviewView
 import app.rakurs.camera.CameraViewModel
 import app.rakurs.camera.Flash
+import app.rakurs.core.Phase
+import app.rakurs.core.ScreenBox
+import app.rakurs.core.Vec2
 import java.io.File
 import java.util.Locale
 import kotlin.math.abs
@@ -94,11 +102,7 @@ fun CameraScreen(vm: CameraViewModel, onPhoto: (File) -> Unit) {
                 modifier = Modifier.fillMaxSize(),
                 onRelease = { it.onPause() },
             )
-            Box(
-                Modifier.fillMaxSize().pointerInput(Unit) {
-                    detectTransformGestures { _, _, zoom, _ -> if (zoom != 1f) vm.pinch(zoom) }
-                },
-            )
+            Box(Modifier.fillMaxSize().frameGestures(vm))
             Countdown(ui.countdown)
             val flashAlpha by animateFloatAsState(if (ui.capturing) 0.55f else 0f, label = "shot")
             if (flashAlpha > 0f) Box(Modifier.fillMaxSize().alpha(flashAlpha).background(Ink))
@@ -112,15 +116,69 @@ fun CameraScreen(vm: CameraViewModel, onPhoto: (File) -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Spacer(Modifier.size(52.dp))
-            Shutter(ready = false, busy = ui.countdown > 0) { vm.shutter(onPhoto) }
-            Spacer(Modifier.size(52.dp))
+            val turn by animateFloatAsState(-90f * ui.quarter, label = "turn")
+            IconAction(
+                Icons.Sparkles, "Найти лучший кадр", vm::scan, Modifier.rotate(turn),
+                enabled = ui.phase != Phase.SCANNING, active = true, iconSize = 34.dp,
+            )
+            Shutter(ready = ui.phase == Phase.READY && ui.aligned, busy = ui.countdown > 0) { vm.shutter(onPhoto) }
+            IconAction(
+                Icons.Restart, "Начать заново", vm::restart, Modifier.rotate(turn),
+                enabled = ui.phase != Phase.IDLE, iconSize = 28.dp,
+            )
         }
     }
 
     LifecycleResumeEffect(vm) {
         vm.resume()
         onPauseOrDispose { vm.pause() }
+    }
+}
+
+/** Углы и середина рамки: правка. Мимо рамки двумя пальцами: зум камеры. */
+private fun Modifier.frameGestures(vm: CameraViewModel) = pointerInput(vm) {
+    val reach = 34.dp.toPx() / size.width
+    fun at(o: Offset) = Vec2(o.x / size.width - 0.5f, (o.y - size.height / 2f) / size.width)
+
+    awaitEachGesture {
+        val down = awaitFirstDown()
+        val seen = vm.engine.lastOverlay.box
+        val start = at(down.position)
+        val corner = seen?.cornerAt(start, reach)
+        val inside = seen?.contains(start) == true
+        var box: ScreenBox? = null
+        var grab = Vec2.Zero
+
+        if (corner == null && inside) {
+            // Касание без движения рамку не трогает.
+            awaitTouchSlopOrCancellation(down.id) { c, _ -> c.consume() } ?: return@awaitEachGesture
+        }
+        if (corner != null || inside) box = vm.engine.beginAdjust()
+        if (box != null && corner != null) {
+            grab = box.fromLocal(Vec2(corner.x * box.width / 2, corner.y * box.height / 2)) - start
+        }
+        try {
+            while (true) {
+                val e = awaitPointerEvent()
+                if (e.changes.none { it.pressed }) break
+                val zoom = e.calculateZoom()
+                val b = box
+                if (b == null) {
+                    if (zoom != 1f) vm.pinch(zoom)
+                } else {
+                    val next = when {
+                        e.changes.count { it.pressed } > 1 -> b.copy(width = (b.width * zoom).coerceIn(vm.engine.minBoxWidth(), 1f))
+                        corner != null -> b.resize(corner, at(e.changes.first().position) + grab, vm.engine.minBoxWidth(), 1f)
+                        else -> e.calculatePan().let { b.copy(center = b.center + Vec2(it.x / size.width, it.y / size.width)) }
+                    }
+                    box = next
+                    vm.engine.adjust(next)
+                }
+                e.changes.forEach { it.consume() }
+            }
+        } finally {
+            if (box != null) vm.engine.endAdjust()
+        }
     }
 }
 

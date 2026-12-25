@@ -122,6 +122,29 @@ data class ScreenBox(val center: Vec2, val width: Float, val roll: Float) {
         val s = sin(roll)
         return center + Vec2(l.x * c - l.y * s, l.x * s + l.y * c)
     }
+
+    /** За какой угол взялись: знаки (x, y) угла или null, если палец далеко от углов. */
+    fun cornerAt(p: Vec2, reach: Float): Vec2? {
+        val l = toLocal(p)
+        val corner = Vec2(if (l.x < 0) -1f else 1f, if (l.y < 0) -1f else 1f)
+        val d = l - Vec2(corner.x * width / 2, corner.y * height / 2)
+        return if (d.length() < reach) corner else null
+    }
+
+    fun contains(p: Vec2): Boolean {
+        val l = toLocal(p)
+        return l.x in -width / 2..width / 2 && l.y in -height / 2..height / 2
+    }
+
+    /** Тянет угол к точке p; противоположный угол стоит на месте, пропорции 3:4 сохраняются. */
+    fun resize(corner: Vec2, p: Vec2, minWidth: Float, maxWidth: Float): ScreenBox {
+        val fixed = Vec2(-corner.x * width / 2, -corner.y * height / 2)
+        val v = toLocal(p) - fixed
+        val k = 1f / (1f + FRAME_ASPECT * FRAME_ASPECT)
+        val w = ((v.x * corner.x + v.y * corner.y * FRAME_ASPECT) * k).coerceIn(minWidth, maxWidth)
+        val local = fixed + Vec2(corner.x * w / 2, corner.y * w * FRAME_ASPECT / 2)
+        return copy(center = fromLocal(local), width = w)
+    }
 }
 
 /** Рамка, привязанная к миру: направление на центр, желаемый «верх» кадра и угловой размер. */
