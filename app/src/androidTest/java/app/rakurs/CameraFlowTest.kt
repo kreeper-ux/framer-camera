@@ -75,7 +75,7 @@ class CameraFlowTest {
             scenario.onActivity { activity = it }
             Thread.sleep(6_000)
             shot("01_camera")
-            assertPreviewVisible(File(dir, "01_camera.png"))
+            assertPreviewVisible(File(dir, "01_camera.png")) { shot("01_camera") }
             Log.i("RAKURS", "ZOOMS ${activity.camera.ui.value.zoomSteps} focal=${activity.camera.engine.camera.focal1x} gyro=${activity.camera.engine.hasRotation}")
             tap("Найти лучший кадр")
             Thread.sleep(500)
@@ -110,7 +110,7 @@ class CameraFlowTest {
             Thread.sleep(800)
             shot("05_ready")
             assertTrue("Рамка не наведена: $steps", done)
-            assertPreviewVisible(File(dir, "05_ready.png"))
+            assertPreviewVisible(File(dir, "05_ready.png")) { shot("05_ready") }
 
             tap("Снять")
             waitFor(20_000) { activity.editor.ui.value.thumbs.size == Looks.size }
@@ -148,7 +148,7 @@ class CameraFlowTest {
             Thread.sleep(3_000)
             shot("13_saved")
             // Камера снова работает после редактора.
-            assertPreviewVisible(File(dir, "13_saved.png"))
+            assertPreviewVisible(File(dir, "13_saved.png")) { shot("13_saved") }
             val after = photos()
             Log.i("RAKURS", "GALLERY ${after - before}")
             assertEquals("Результат и оригинал в галерее", 2, (after - before).size)
