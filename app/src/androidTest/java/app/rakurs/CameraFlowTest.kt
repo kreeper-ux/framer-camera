@@ -36,7 +36,14 @@ class CameraFlowTest {
         device.takeScreenshot(File(dir, "$name.png"))
     }
 
+    /** Рабочий стол медленного эмулятора иногда зависает и показывает своё окно поверх приложения. */
+    private fun closeSystemDialog() {
+        device.findObject(By.text("Wait"))?.click()
+        device.waitForIdle(1_000)
+    }
+
     private fun tap(label: String) {
+        closeSystemDialog()
         val o = device.wait(Until.findObject(By.desc(label)), 5_000)
         assertNotNull("Нет кнопки «$label»", o)
         o.click()
@@ -52,6 +59,7 @@ class CameraFlowTest {
     }
 
     private fun tapText(text: String) {
+        closeSystemDialog()
         val o = device.wait(Until.findObject(By.text(text)), 3_000) ?: run {
             // Плитка за краем ряда: прокручиваем.
             device.swipe(device.displayWidth * 3 / 4, device.displayHeight * 72 / 100, device.displayWidth / 5, device.displayHeight * 72 / 100, 30)
