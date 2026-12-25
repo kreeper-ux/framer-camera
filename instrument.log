@@ -1,0 +1,50 @@
+INSTRUMENTATION_STATUS: class=app.rakurs.CameraFlowTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+app.rakurs.CameraFlowTest:
+INSTRUMENTATION_STATUS: test=findAimZoom
+INSTRUMENTATION_STATUS_CODE: 1
+s_glBindAttribLocation: bind attrib 0 name position
+s_glBindAttribLocation: bind attrib 1 name color
+s_glBindAttribLocation: bind attrib 2 name localCoord
+INSTRUMENTATION_STATUS: class=app.rakurs.CameraFlowTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: Нет кнопки «Найти лучший кадр»
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at org.junit.Assert.assertNotNull(Assert.java:713)
+	at app.rakurs.CameraFlowTest.tap(CameraFlowTest.kt:41)
+	at app.rakurs.CameraFlowTest.findAimZoom(CameraFlowTest.kt:79)
+
+INSTRUMENTATION_STATUS: stream=
+Error in findAimZoom(app.rakurs.CameraFlowTest):
+java.lang.AssertionError: Нет кнопки «Найти лучший кадр»
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at org.junit.Assert.assertNotNull(Assert.java:713)
+	at app.rakurs.CameraFlowTest.tap(CameraFlowTest.kt:41)
+	at app.rakurs.CameraFlowTest.findAimZoom(CameraFlowTest.kt:79)
+
+INSTRUMENTATION_STATUS: test=findAimZoom
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_RESULT: stream=
+
+Time: 24.02
+There was 1 failure:
+1) findAimZoom(app.rakurs.CameraFlowTest)
+java.lang.AssertionError: Нет кнопки «Найти лучший кадр»
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at org.junit.Assert.assertNotNull(Assert.java:713)
+	at app.rakurs.CameraFlowTest.tap(CameraFlowTest.kt:41)
+	at app.rakurs.CameraFlowTest.findAimZoom(CameraFlowTest.kt:79)
+
+FAILURES!!!
+Tests run: 1,  Failures: 1
+
+
+INSTRUMENTATION_CODE: -1
