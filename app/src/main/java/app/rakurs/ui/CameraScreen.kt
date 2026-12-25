@@ -19,6 +19,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -28,6 +29,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
@@ -49,15 +51,20 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.rakurs.camera.CameraPreviewView
+import app.rakurs.camera.CameraUi
 import app.rakurs.camera.CameraViewModel
 import app.rakurs.camera.Flash
+import app.rakurs.camera.PreviewHost
 import app.rakurs.core.Phase
 import app.rakurs.core.ScreenBox
 import app.rakurs.core.Vec2
@@ -70,9 +77,27 @@ fun CameraScreen(vm: CameraViewModel, onPhoto: (File) -> Unit) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val owner = LocalLifecycleOwner.current
 
-    Column(Modifier.fillMaxSize().background(Ink).safeDrawingPadding()) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(Ink).safeDrawingPadding()) {
+        // На коротком экране превью чуть уже, чтобы спуск оставался полного размера.
+        val previewWidth = min(maxWidth, (maxHeight - TOP_BAR - HINT_LINE - CONTROLS) * 0.75f)
+        CameraLayout(vm, ui, owner, previewWidth, onPhoto)
+    }
+
+    LifecycleResumeEffect(vm) {
+        vm.resume()
+        onPauseOrDispose { vm.pause() }
+    }
+}
+
+private val TOP_BAR = 52.dp
+private val HINT_LINE = 40.dp
+private val CONTROLS = 96.dp
+
+@Composable
+private fun CameraLayout(vm: CameraViewModel, ui: CameraUi, owner: LifecycleOwner, previewWidth: Dp, onPhoto: (File) -> Unit) {
+    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(
-            Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 6.dp),
+            Modifier.fillMaxWidth().height(TOP_BAR).padding(horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -98,13 +123,13 @@ fun CameraScreen(vm: CameraViewModel, onPhoto: (File) -> Unit) {
             }
         }
 
-        Box(Modifier.fillMaxWidth().aspectRatio(3f / 4f)) {
+        Box(Modifier.width(previewWidth).aspectRatio(3f / 4f)) {
             AndroidView(
-                factory = { ctx -> CameraPreviewView(ctx, vm.engine).also { vm.bind(owner, it) } },
+                factory = { ctx -> PreviewHost(ctx, CameraPreviewView(ctx, vm.engine).also { vm.bind(owner, it) }) },
                 modifier = Modifier.fillMaxSize(),
                 onRelease = {
                     vm.unbind()
-                    it.onPause()
+                    it.preview.onPause()
                 },
             )
             Box(Modifier.fillMaxSize().frameGestures(vm))
@@ -132,11 +157,6 @@ fun CameraScreen(vm: CameraViewModel, onPhoto: (File) -> Unit) {
                 enabled = ui.phase != Phase.IDLE, iconSize = 28.dp,
             )
         }
-    }
-
-    LifecycleResumeEffect(vm) {
-        vm.resume()
-        onPauseOrDispose { vm.pause() }
     }
 }
 
@@ -196,7 +216,7 @@ private fun Badge(text: String, modifier: Modifier) {
 @Composable
 fun Hint(text: String) {
     AnimatedContent(
-        text, Modifier.fillMaxWidth().height(40.dp),
+        text, Modifier.fillMaxWidth().height(HINT_LINE),
         transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "hint", contentAlignment = Alignment.Center,
     ) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

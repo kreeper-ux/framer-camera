@@ -156,6 +156,15 @@ class FrameLockTest {
         assertTrue(r.toString(), r.max < 0.02f)
     }
 
+    /** Рывок дальше точного поиска: трекер теряет объект и сам находит его снова. */
+    @Test
+    fun findsObjectAfterSuddenJump() {
+        val sim = CameraSimulator(noiseDeg = 0.03f, truth = still)
+        val r = run(sim, 3.0, objectDir = { direction(if (it < 1.0) -4f else 10f, 0f) }, skipSeconds = 1.4)
+        println("После рывка на 14 градусов: $r")
+        assertTrue(r.toString(), r.max < 0.01f)
+    }
+
     @Test
     fun featurelessSceneKeepsGyroLock() {
         val sim = CameraSimulator(noiseDeg = 0.03f, truth = swing)

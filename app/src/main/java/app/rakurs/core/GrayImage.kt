@@ -30,4 +30,15 @@ class GrayImage(
 
     fun toPixel(p: Vec2) = Vec2((p.x / span + 0.5f) * w - 0.5f, p.y / span * w + h * 0.5f - 0.5f)
     fun toScreen(p: Vec2) = Vec2((p.x + 0.5f - w * 0.5f) * span / w, (p.y + 0.5f - h * 0.5f) * span / w)
+
+    /** Уменьшенная вчетверо копия для грубого поиска. */
+    fun quarter(): GrayImage {
+        val out = GrayImage(w / 4, h / 4, span = span)
+        for (y in 0 until out.h) for (x in 0 until out.w) {
+            var s = 0
+            for (j in 0..3) for (i in 0..3) s += at(x * 4 + i, y * 4 + j)
+            out.data[y * out.w + x] = (s shr 4).toByte()
+        }
+        return out
+    }
 }

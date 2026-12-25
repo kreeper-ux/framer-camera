@@ -8,6 +8,8 @@ import android.opengl.GLES30
 import android.opengl.GLSurfaceView
 import android.os.SystemClock
 import android.view.Surface
+import android.view.View
+import android.widget.FrameLayout
 import androidx.camera.core.Preview
 import androidx.camera.core.SurfaceRequest
 import app.rakurs.core.FramingEngine
@@ -16,6 +18,18 @@ import app.rakurs.core.Phase
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 import kotlin.math.exp
+
+/**
+ * На старых Android система вырезает под превью часть окна и теряет кнопки рядом с ним.
+ * Обёртка отключает эту оптимизацию.
+ */
+class PreviewHost(context: Context, val preview: CameraPreviewView) : FrameLayout(context) {
+    init {
+        addView(preview)
+    }
+
+    override fun requestTransparentRegion(child: View?) = Unit
+}
 
 /**
  * Превью камеры с рамкой в одном проходе видеокарты.
