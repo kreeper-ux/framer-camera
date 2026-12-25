@@ -1,0 +1,37 @@
+[versions]
+agp = "8.13.0"
+kotlin = "2.2.20"
+composeBom = "2025.10.01"
+activity = "1.11.0"
+lifecycle = "2.9.4"
+coreKtx = "1.17.0"
+camerax = "1.5.1"
+exif = "1.4.1"
+
+[libraries]
+androidx-core = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
+androidx-activity = { module = "androidx.activity:activity-compose", version.ref = "activity" }
+androidx-lifecycle-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
+androidx-lifecycle-viewmodel = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle" }
+androidx-exif = { module = "androidx.exifinterface:exifinterface", version.ref = "exif" }
+compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
+compose-ui = { module = "androidx.compose.ui:ui" }
+compose-foundation = { module = "androidx.compose.foundation:foundation" }
+compose-material3 = { module = "androidx.compose.material3:material3" }
+camera-core = { module = "androidx.camera:camera-core", version.ref = "camerax" }
+camera-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "camerax" }
+camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "camerax" }
+mlkit-objects = { module = "com.google.mlkit:object-detection", version = "17.0.2" }
+mlkit-faces = { module = "com.google.mlkit:face-detection", version = "16.1.7" }
+mlkit-pose = { module = "com.google.mlkit:pose-detection", version = "18.0.0-beta5" }
+mlkit-labels = { module = "com.google.mlkit:image-labeling", version = "17.0.9" }
+junit = { module = "junit:junit", version = "4.13.2" }
+androidx-test-junit = { module = "androidx.test.ext:junit", version = "1.3.0" }
+androidx-test-runner = { module = "androidx.test:runner", version = "1.7.0" }
+androidx-test-rules = { module = "androidx.test:rules", version = "1.7.0" }
+androidx-uiautomator = { module = "androidx.test.uiautomator:uiautomator", version = "2.3.0" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }

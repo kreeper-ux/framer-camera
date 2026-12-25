@@ -1,0 +1,148 @@
+package app.rakurs.camera
+
+import android.app.Application
+import android.view.Surface
+import androidx.camera.core.ImageCapture
+import androidx.camera.core.Preview
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.viewModelScope
+import app.rakurs.core.FramingEngine
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.io.File
+import kotlin.math.abs
+import kotlin.math.pow
+
+enum class Flash(val mode: Int) {
+    OFF(ImageCapture.FLASH_MODE_OFF), AUTO(ImageCapture.FLASH_MODE_AUTO), ON(ImageCapture.FLASH_MODE_ON)
+}
+
+data class CameraUi(
+    val zoom: Float = 1f,
+    val zoomSteps: List<Float> = emptyList(),
+    val flash: Flash = Flash.OFF,
+    val hasFlash: Boolean = false,
+    /** Задержка спуска в секундах. */
+    val timer: Int = 0,
+    val countdown: Int = 0,
+    val capturing: Boolean = false,
+    val hint: String = "",
+    val error: String? = null,
+)
+
+class CameraViewModel(app: Application) : AndroidViewModel(app) {
+    val engine = FramingEngine()
+    private val session = CameraSession(app, engine)
+    private val rotation = RotationSource(app, engine)
+    private val state = MutableStateFlow(CameraUi())
+    val ui = state.asStateFlow()
+
+    private var minZoom = 1f
+    private var maxZoom = 1f
+    private var zoomJob: Job? = null
+    private var shotJob: Job? = null
+
+    fun bind(owner: LifecycleOwner, surface: Preview.SurfaceProvider) {
+        session.bind(
+            owner, surface, null,
+            onReady = { min, max, flash ->
+                minZoom = min
+                maxZoom = max
+                state.update { it.copy(zoomSteps = zoomSteps(min, max), hasFlash = flash, zoom = session.zoom, error = null) }
+            },
+            onError = { state.update { s -> s.copy(error = "Камера недоступна. Закройте другие приложения с камерой") } },
+        )
+    }
+
+    fun resume() = rotation.start()
+    fun pause() {
+        rotation.stop()
+        cancelCountdown()
+    }
+
+    // region Зум
+
+    /** Плавно ведёт зум; в логарифме скорость на глаз одинаковая. */
+    fun zoomTo(target: Float, millis: Int = 320, onDone: () -> Unit = {}) {
+        val to = target.coerceIn(minZoom, maxZoom)
+        zoomJob?.cancel()
+        zoomJob = viewModelScope.launch {
+            val from = state.value.zoom
+            val start = System.nanoTime()
+            while (true) {
+                val t = ((System.nanoTime() - start) / 1e6f / millis).coerceAtMost(1f)
+                val e = t * t * (3 - 2 * t)
+                applyZoom(from * (to / from).pow(e))
+                if (t >= 1f) break
+                delay(16)
+            }
+            onDone()
+        }
+    }
+
+    fun pinch(factor: Float) {
+        zoomJob?.cancel()
+        applyZoom((state.value.zoom * factor).coerceIn(minZoom, maxZoom))
+    }
+
+    private fun applyZoom(z: Float) {
+        session.setZoom(z)
+        state.update { it.copy(zoom = z) }
+    }
+
+    // endregion
+
+    fun nextFlash() {
+        val next = Flash.entries[(state.value.flash.ordinal + 1) % Flash.entries.size]
+        session.flashMode = next.mode
+        state.update { it.copy(flash = next) }
+    }
+
+    fun nextTimer() = state.update { it.copy(timer = when (it.timer) { 0 -> 3; 3 -> 10; else -> 0 }) }
+
+    fun shutter(onPhoto: (File) -> Unit) {
+        if (state.value.countdown > 0) return cancelCountdown()
+        if (state.value.capturing) return
+        shotJob = viewModelScope.launch {
+            for (s in state.value.timer downTo 1) {
+                state.update { it.copy(countdown = s) }
+                delay(1000)
+            }
+            state.update { it.copy(countdown = 0, capturing = true) }
+            val dir = File(getApplication<Application>().filesDir, "shots").apply { mkdirs() }
+            val file = File(dir, "shot_${System.currentTimeMillis()}.jpg")
+            session.takePhoto(
+                file, Surface.ROTATION_0,
+                onSaved = {
+                    state.update { it.copy(capturing = false) }
+                    onPhoto(file)
+                },
+                onError = { state.update { it.copy(capturing = false, error = "Снимок не получился, попробуйте ещё раз") } },
+            )
+        }
+    }
+
+    private fun cancelCountdown() {
+        if (state.value.countdown == 0) return
+        shotJob?.cancel()
+        state.update { it.copy(countdown = 0) }
+    }
+
+    override fun onCleared() {
+        rotation.stop()
+        session.close()
+    }
+
+    companion object {
+        /** Только те значения, которые телефон действительно умеет. */
+        fun zoomSteps(min: Float, max: Float): List<Float> {
+            val wide = if (min < 0.95f) listOf(if (abs(min - 0.5f) < 0.06f) 0.5f.coerceAtLeast(min) else min) else emptyList()
+            return wide + listOf(1f, 2f, 4f, 8f).filter { it <= max + 0.01f }
+        }
+    }
+}
