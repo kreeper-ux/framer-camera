@@ -8,7 +8,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import app.rakurs.core.LookId
 import app.rakurs.core.Phase
@@ -44,11 +46,19 @@ class CameraFlowTest {
         device.waitForIdle(1_000)
     }
 
+    /** Ищет элемент до 15 секунд и закрывает системные окна, если они всплыли в это время. */
+    private fun find(by: BySelector): UiObject2? {
+        repeat(8) {
+            closeSystemDialog()
+            device.wait(Until.findObject(by), 1_500)?.let { return it }
+        }
+        return null
+    }
+
     private fun tap(label: String) {
-        closeSystemDialog()
-        val o = device.wait(Until.findObject(By.desc(label)), 5_000)
+        val o = find(By.desc(label))
         assertNotNull("Нет кнопки «$label»", o)
-        o.click()
+        o!!.click()
     }
 
     private fun photos(): Set<String> {
@@ -61,12 +71,7 @@ class CameraFlowTest {
     }
 
     private fun tapText(text: String) {
-        closeSystemDialog()
-        val o = device.wait(Until.findObject(By.text(text)), 3_000) ?: run {
-            // Плитка за краем ряда: прокручиваем.
-            device.swipe(device.displayWidth * 3 / 4, device.displayHeight * 72 / 100, device.displayWidth / 5, device.displayHeight * 72 / 100, 30)
-            device.wait(Until.findObject(By.text(text)), 3_000)
-        }
+        val o = find(By.text(text))
         assertNotNull("Нет «$text»", o)
         o!!.click()
     }
@@ -170,9 +175,9 @@ class CameraFlowTest {
             tap("Снимки")
             Thread.sleep(1_500)
             shot("14_library")
-            val tile = device.wait(Until.findObject(By.descStartsWith("Снимок")), 5_000)
+            val tile = find(By.descStartsWith("Снимок "))
             assertNotNull("Снимка нет в списке", tile)
-            tile.click()
+            tile!!.click()
             Thread.sleep(1_500)
             shot("15_viewer")
             tapText("Изменить")
@@ -185,7 +190,7 @@ class CameraFlowTest {
             tapText("Белая")
             Thread.sleep(700)
             tapText("Сохранить")
-            assertNotNull("Не вернулись к снимку", device.wait(Until.findObject(By.text("Поделиться")), 20_000))
+            assertNotNull("Не вернулись к снимку", find(By.text("Поделиться")))
             Thread.sleep(1_000)
             shot("17_updated")
             val again = photos()

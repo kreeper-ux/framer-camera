@@ -13,6 +13,7 @@ import androidx.test.uiautomator.Until
 import app.rakurs.core.Phase
 import app.rakurs.core.ScreenBox
 import app.rakurs.core.Vec2
+import app.rakurs.data.Settings
 import app.rakurs.editor.Looks
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -45,11 +46,12 @@ class AutoZoomTest {
 
     @Test
     fun zoomsToFrame() {
+        // Первый экран проверяет CameraFlowTest, здесь он не нужен.
+        Settings.of(inst.targetContext).update { it.copy(welcomed = true) }
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             lateinit var a: MainActivity
             scenario.onActivity { a = it }
             val vm = a.camera
-            device.wait(Until.findObject(By.text("Продолжить без аккаунта")), 10_000).click()
             assertTrue("Камера не открылась", waitFor(20_000) { vm.ui.value.zoomSteps.isNotEmpty() })
             Thread.sleep(3_000)
             shot("1_camera")

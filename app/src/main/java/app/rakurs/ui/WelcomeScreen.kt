@@ -79,7 +79,7 @@ fun WelcomeScreen(onPickAccount: () -> Unit, onSkip: () -> Unit) {
 /** Прямоугольники в долях картинки 2:3: весь вид, промежуточная примерка, найденный кадр с лодкой на пересечении третей. */
 private val WIDE = Rect(0.06f, 0.12f, 0.94f, 0.88f)
 private val TRY = Rect(0.02f, 0.34f, 0.50f, 0.77f)
-private val FOUND = Rect(0.44f, 0.265f, 0.97f, 0.725f)
+private val FOUND = Rect(0.483f, 0.298f, 0.933f, 0.698f)
 
 @Composable
 private fun FrameDemo() {

@@ -12,8 +12,8 @@ tap() { python3 tools/tap.py "$1" || { echo "Нет кнопки: $1"; snap erro
 adb shell am start -W -n app.rakurs.camera/app.rakurs.MainActivity
 sleep 5; snap 0_welcome
 tap "Выбрать аккаунт"; sleep 4; snap 0_account
-adb shell input keyevent 4; sleep 2
-adb shell am start -n app.rakurs.camera/app.rakurs.MainActivity; sleep 2
+adb shell am force-stop app.rakurs.camera; sleep 1
+adb shell am start --activity-clear-task -n app.rakurs.camera/app.rakurs.MainActivity; sleep 4
 tap "Продолжить без аккаунта"; sleep 8; snap 1_camera
 tap "Найти лучший кадр"; sleep 8; snap 2_frame
 tap "Снять"; sleep 12; snap 3_editor
