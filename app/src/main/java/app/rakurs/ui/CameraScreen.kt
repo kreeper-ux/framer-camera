@@ -195,6 +195,7 @@ private fun LastShot(shot: Shot?, turn: Float, onClick: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         if (shot != null) FileImage(shot.thumb, shot.version, null, Modifier.fillMaxSize().rotate(turn))
+        else Icon(Icons.Photos, null, Modifier.size(26.dp).rotate(turn), Soft)
     }
 }
 
