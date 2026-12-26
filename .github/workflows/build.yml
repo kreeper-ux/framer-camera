@@ -40,9 +40,20 @@ jobs:
           keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android \
             -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10950 -dname "CN=Rakurs Debug"
 
+      - name: Отпечаток ключа
+        run: |
+          echo "Из кеша: ${{ steps.key.outputs.cache-hit }}"
+          keytool -list -keystore ~/.android/debug.keystore -storepass android | tail -3
+
       - name: Тесты и APK
         shell: bash
         run: ./gradlew testDebugUnitTest assembleRelease --stacktrace 2>&1 | tee build.log
+
+      - name: APK подписан сохранённым ключом
+        run: |
+          want=$(keytool -list -v -keystore ~/.android/debug.keystore -storepass android | sed -n 's/.*SHA256: //p' | tr -d ': ' | tr A-F a-f)
+          got=$($(ls -d $ANDROID_HOME/build-tools/*/ | tail -1)apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk | sed -n 's/.*SHA-256 digest: //p' | head -1)
+          echo "$want / $got"; [ "$want" = "$got" ]
 
       - uses: actions/upload-artifact@v4
         if: always()

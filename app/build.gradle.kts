@@ -24,6 +24,11 @@ android {
         }
     }
 
+    // Ключ берём из явного места: на серверах GitHub Gradle ищет его в другой папке
+    // и молча создаёт новый, а с другим ключом обновление не встаёт поверх старой версии.
+    val savedKey = File(System.getProperty("user.home"), ".android/debug.keystore")
+    if (savedKey.exists()) signingConfigs.getByName("debug") { storeFile = savedKey }
+
     buildTypes {
         release {
             isMinifyEnabled = true
