@@ -33,4 +33,9 @@ object Icons {
     val Undo = icon("undo", line = "M8.5,5 L4,9.5 L8.5,14 M4,9.5 H14 A5,5 0 0 1 14,19.5 H9")
     val Redo = icon("redo", line = "M15.5,5 L20,9.5 L15.5,14 M20,9.5 H10 A5,5 0 0 0 10,19.5 H15")
     val Save = icon("save", line = "M12,3.5 V14.5 M7.5,10.5 L12,15 L16.5,10.5 M4.5,16.5 V20.5 H19.5 V16.5")
+    val Person = icon("person", line = "M12,12 A4,4 0 1 0 12,4 A4,4 0 0 0 12,12 Z M4.5,20 C5.5,16.6 8.4,15 12,15 C15.6,15 18.5,16.6 19.5,20")
+    val Back = icon("back", line = "M14.5,5 L7.5,12 L14.5,19")
+    val Close = icon("close", line = "M6,6 L18,18 M18,6 L6,18")
+    val Share = icon("share", line = "M12,15 V4 M8,7.5 L12,3.5 L16,7.5 M7,11 H5 V20.5 H19 V11 H17")
+    val Tune = icon("tune", line = "M4,7.5 H13 M18,7.5 H20 M4,16.5 H6 M11,16.5 H20 M15.5,10 A2.5,2.5 0 1 0 15.5,5 A2.5,2.5 0 0 0 15.5,10 Z M8.5,19 A2.5,2.5 0 1 0 8.5,14 A2.5,2.5 0 0 0 8.5,19 Z")
 }

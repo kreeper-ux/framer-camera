@@ -6,8 +6,10 @@ import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CaptureRequest
 import android.hardware.camera2.CaptureResult
 import android.hardware.camera2.TotalCaptureResult
+import android.hardware.display.DisplayManager
 import android.os.Build
 import android.util.Size
+import android.view.Display
 import android.view.Surface
 import androidx.annotation.OptIn
 import androidx.camera.camera2.interop.Camera2CameraInfo
@@ -17,6 +19,8 @@ import androidx.camera.core.AspectRatio
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraInfo
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.DisplayOrientedMeteringPointFactory
+import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
@@ -30,6 +34,7 @@ import androidx.lifecycle.LifecycleOwner
 import app.rakurs.core.FramingEngine
 import java.io.File
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /** Подключение к камере: превью, анализ кадров, снимок, зум. */
 class CameraSession(private val context: Context, private val engine: FramingEngine) {
@@ -151,6 +156,16 @@ class CameraSession(private val context: Context, private val engine: FramingEng
 
     fun setZoom(ratio: Float) {
         camera?.cameraControl?.setZoomRatio(ratio)
+    }
+
+    /** Фокус и яркость по точке экрана, доли ширины и высоты превью. */
+    fun focus(x: Float, y: Float) {
+        val cam = camera ?: return
+        val display = context.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
+        val point = DisplayOrientedMeteringPointFactory(display, cam.cameraInfo, 1f, 1f).createPoint(x, y)
+        cam.cameraControl.startFocusAndMetering(
+            FocusMeteringAction.Builder(point).setAutoCancelDuration(4, TimeUnit.SECONDS).build(),
+        )
     }
 
     val zoom: Float get() = camera?.cameraInfo?.zoomState?.value?.zoomRatio ?: 1f

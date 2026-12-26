@@ -10,9 +10,11 @@ import androidx.test.rule.GrantPermissionRule
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
+import app.rakurs.core.LookId
 import app.rakurs.core.Phase
 import app.rakurs.core.ScreenBox
 import app.rakurs.core.Vec2
+import app.rakurs.data.Settings
 import app.rakurs.editor.Looks
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -81,7 +83,10 @@ class CameraFlowTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             lateinit var activity: MainActivity
             scenario.onActivity { activity = it }
-            Thread.sleep(6_000)
+            Thread.sleep(4_200)
+            shot("00_welcome")
+            tapText("Продолжить без аккаунта")
+            Thread.sleep(4_000)
             shot("01_camera")
             assertPreviewVisible(File(dir, "01_camera.png")) { shot("01_camera") }
             Log.i("RAKURS", "ZOOMS ${activity.camera.ui.value.zoomSteps} focal=${activity.camera.engine.camera.focal1x} gyro=${activity.camera.engine.hasRotation}")
@@ -159,7 +164,46 @@ class CameraFlowTest {
             assertPreviewVisible(File(dir, "13_saved.png")) { shot("13_saved") }
             val after = photos()
             Log.i("RAKURS", "GALLERY ${after - before}")
-            assertEquals("Результат и оригинал в галерее", 2, (after - before).size)
+            assertEquals("В галерее один файл, уже с образом", 1, (after - before).size)
+
+            // Повторная правка обновляет тот же файл, а не добавляет второй.
+            tap("Снимки")
+            Thread.sleep(1_500)
+            shot("14_library")
+            val tile = device.wait(Until.findObject(By.descStartsWith("Снимок")), 5_000)
+            assertNotNull("Снимка нет в списке", tile)
+            tile.click()
+            Thread.sleep(1_500)
+            shot("15_viewer")
+            tapText("Изменить")
+            assertTrue("Правки не открылись", waitFor(20_000) { activity.editor.ui.value.thumbs.size == Looks.size && activity.editor.ui.value.preview != null })
+            assertEquals("Прежние правки на месте", LookId.NEWSPAPER, activity.editor.ui.value.edit.look)
+            Thread.sleep(700)
+            shot("16_reopen")
+            tapText("Рамки")
+            Thread.sleep(500)
+            tapText("Белая")
+            Thread.sleep(700)
+            tapText("Сохранить")
+            assertNotNull("Не вернулись к снимку", device.wait(Until.findObject(By.text("Поделиться")), 20_000))
+            Thread.sleep(1_000)
+            shot("17_updated")
+            val again = photos()
+            Log.i("RAKURS", "GALLERY2 ${again - before}")
+            assertEquals("Файл обновлён, а не продублирован", 1, (again - before).size)
+            tap("Назад")
+            Thread.sleep(500)
+            tap("Назад")
+            Thread.sleep(500)
+            tap("Профиль и настройки")
+            Thread.sleep(900)
+            shot("18_settings")
+            activity.runOnUiThread { Settings.of(activity).signIn("ivan.petrov92@gmail.com") }
+            Thread.sleep(700)
+            shot("19_profile")
+            tapText("Конфиденциальность")
+            Thread.sleep(900)
+            shot("20_privacy")
         }
     }
 

@@ -118,10 +118,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir pub && cp "$(find art -name '*.apk' | head -1)" pub/Rakurs-1.0.apk
-          (cd pub && sha256sum Rakurs-1.0.apk > sha256.txt)
-          gh release delete v1.0 --yes --cleanup-tag || true
-          gh release create v1.0 pub/Rakurs-1.0.apk --target "$GITHUB_SHA" --title "Ракурс 1.0" --notes-file docs/release.md
+          V=$(sed -n 's/.*versionName = "\(.*\)"/\1/p' app/build.gradle.kts)
+          mkdir pub && cp "$(find art -name '*.apk' | head -1)" pub/Rakurs-$V.apk
+          (cd pub && sha256sum Rakurs-$V.apk > sha256.txt)
+          gh release delete v$V --yes --cleanup-tag || true
+          gh release create v$V pub/Rakurs-$V.apk --target "$GITHUB_SHA" --title "Ракурс $V" --notes-file docs/release.md
           cd pub && git init -q && git checkout -q -b apk && git add -A
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "APK $GITHUB_SHA"
           git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}" apk

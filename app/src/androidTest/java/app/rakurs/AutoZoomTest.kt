@@ -49,6 +49,7 @@ class AutoZoomTest {
             lateinit var a: MainActivity
             scenario.onActivity { a = it }
             val vm = a.camera
+            device.wait(Until.findObject(By.text("Продолжить без аккаунта")), 10_000).click()
             assertTrue("Камера не открылась", waitFor(20_000) { vm.ui.value.zoomSteps.isNotEmpty() })
             Thread.sleep(3_000)
             shot("1_camera")
@@ -87,6 +88,7 @@ class AutoZoomTest {
             device.findObject(By.text("Сохранить")).click()
             assertTrue("Не сохранилось", waitFor(25_000) { vm.ui.value.hint.startsWith("Сохранено") })
             val album = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "Rakurs")
+            assertEquals("В галерее один файл", 1, album.walk().count { it.isFile })
             Log.i("RAKURS", "ALBUM ${album.walk().filter { it.isFile }.map { "${it.name} ${it.length()}" }.toList()}")
         }
     }

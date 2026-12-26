@@ -17,6 +17,7 @@ import app.rakurs.core.FramingEngine
 import app.rakurs.core.Leveling
 import app.rakurs.core.Overlay
 import app.rakurs.core.Phase
+import app.rakurs.data.Settings
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -48,7 +49,7 @@ data class CameraUi(
     val error: String? = null,
 )
 
-const val HINT_IDLE = "Нажмите ✨, и я найду лучший кадр"
+const val HINT_IDLE = "Жёлтая кнопка найдёт лучший кадр"
 
 class CameraViewModel(app: Application) : AndroidViewModel(app) {
     val engine = FramingEngine()
@@ -58,6 +59,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
     private val state = MutableStateFlow(CameraUi())
     val ui = state.asStateFlow()
 
+    private val settings = Settings.of(app)
     private var minZoom = 1f
     private var maxZoom = 1f
     private var zoomJob: Job? = null
@@ -134,6 +136,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun vibrate() {
+        if (!settings.prefs.value.haptics) return
         val v = getApplication<Application>().getSystemService(Vibrator::class.java) ?: return
         if (v.hasVibrator()) v.vibrate(VibrationEffect.createOneShot(35, VibrationEffect.DEFAULT_AMPLITUDE))
     }
@@ -179,8 +182,13 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun autoZoom(target: Float) {
         zoomJob?.cancel()
-        animateZoom(target, 750) { engine.onZoomFinished() }
+        animateZoom(target, 750) {
+            engine.onZoomFinished()
+            focus(0.5f, 0.5f)
+        }
     }
+
+    fun focus(x: Float, y: Float) = session.focus(x, y)
 
     /** Плавно ведёт зум; в логарифме скорость на глаз одинаковая. */
     private fun animateZoom(target: Float, millis: Int, onDone: () -> Unit) {

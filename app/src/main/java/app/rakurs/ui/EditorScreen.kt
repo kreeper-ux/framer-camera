@@ -60,10 +60,13 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -75,7 +78,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.rakurs.core.LookId
@@ -86,9 +88,9 @@ import app.rakurs.editor.Effect
 import app.rakurs.editor.FrameStyle
 import app.rakurs.editor.Looks
 import app.rakurs.editor.Tone
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.withTimeoutOrNull
 
 private enum class Tab(val title: String) { LOOKS("Образы"), ADJUST("Коррекция"), EFFECTS("Эффекты"), FRAMES("Рамки") }
 
@@ -98,13 +100,19 @@ fun EditorScreen(vm: EditorViewModel, onSaved: () -> Unit, onClose: () -> Unit) 
     var tab by rememberSaveable { mutableStateOf(Tab.LOOKS) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     val save = rememberSave { vm.save(onSaved) }
-    BackHandler(enabled = !ui.saving) { confirmDelete = true }
+    val leave = {
+        if (vm.changed) confirmDelete = true else {
+            vm.close()
+            onClose()
+        }
+    }
+    BackHandler(enabled = !ui.saving) { leave() }
 
     Column(Modifier.fillMaxSize().background(Ink).safeDrawingPadding()) {
         Photo(ui, Modifier.weight(1f).fillMaxWidth().padding(16.dp))
 
         AnimatedContent(
-            tab, Modifier.fillMaxWidth().height(148.dp),
+            tab, Modifier.fillMaxWidth().height(168.dp),
             transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "panel",
         ) {
             when (it) {
@@ -136,7 +144,8 @@ fun EditorScreen(vm: EditorViewModel, onSaved: () -> Unit, onClose: () -> Unit) 
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconAction(Icons.Trash, "Удалить", { confirmDelete = true }, enabled = !ui.saving)
+            if (ui.reopened) IconAction(Icons.Close, "Закрыть", { leave() }, enabled = !ui.saving)
+            else IconAction(Icons.Trash, "Удалить", { confirmDelete = true }, enabled = !ui.saving)
             Spacer(Modifier.weight(1f))
             IconAction(Icons.Undo, "Отменить", vm::undo, enabled = ui.canUndo)
             IconAction(Icons.Redo, "Повторить", vm::redo, enabled = ui.canRedo)
@@ -145,14 +154,14 @@ fun EditorScreen(vm: EditorViewModel, onSaved: () -> Unit, onClose: () -> Unit) 
         }
     }
 
-    if (confirmDelete) DeleteDialog(
-        onKeep = { confirmDelete = false },
-        onDelete = {
-            confirmDelete = false
-            vm.delete()
-            onClose()
-        },
-    )
+    if (confirmDelete) ConfirmDialog(
+        if (ui.reopened) "Закрыть без сохранения? Новые правки пропадут, снимок останется прежним" else "Удалить снимок? Он ещё не сохранён в галерею",
+        if (ui.reopened) "Закрыть" else "Удалить", { confirmDelete = false },
+    ) {
+        confirmDelete = false
+        vm.close()
+        onClose()
+    }
 }
 
 /** До Android 10 для записи в галерею нужно разрешение, дальше нет. */
@@ -227,9 +236,9 @@ private fun LooksPanel(ui: EditorUi, vm: EditorViewModel) {
             }
         }
         if (ui.edit.look != LookId.NONE) {
-            ValueSlider(
+            Spacer(Modifier.height(6.dp))
+            ValueDial(
                 "Сила образа", ui.edit.lookAmount, 0f, default = 1f,
-                Modifier.padding(horizontal = 24.dp),
                 onChange = { vm.change(ui.edit.copy(lookAmount = it)) }, onDone = { vm.commit() },
             )
         }
@@ -247,11 +256,11 @@ private fun Choice(title: String, on: Boolean, badge: Boolean = false, onClick: 
     val ring by animateColorAsState(if (on) Accent else Color.Transparent, label = "ring")
     val text by animateColorAsState(if (on) Accent else Soft, label = "text")
     Column(
-        Modifier.width(66.dp).clickable(remember { MutableInteractionSource() }, null, role = Role.RadioButton, onClick = onClick),
+        Modifier.width(68.dp).clickable(remember { MutableInteractionSource() }, null, role = Role.RadioButton, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.size(66.dp).border(2.dp, ring, RoundedCornerShape(12.dp)).padding(4.dp)) {
-            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)).background(Raised)) { content() }
+        Box(Modifier.size(68.dp, 78.dp).border(2.dp, ring, RoundedCornerShape(16.dp)).padding(4.dp)) {
+            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)).background(Raised)) { content() }
             if (badge) Box(
                 Modifier.align(Alignment.TopEnd).padding(3.dp).size(18.dp).clip(CircleShape).background(Accent),
                 contentAlignment = Alignment.Center,
@@ -270,8 +279,8 @@ private fun Choice(title: String, on: Boolean, badge: Boolean = false, onClick: 
 private fun AdjustPanel(edit: Edit, vm: EditorViewModel) {
     var tone by rememberSaveable { mutableStateOf(Tone.EXPOSURE) }
     Params(Tone.entries.map { it.title }, tone.ordinal, { edit.tone(Tone.entries[it]) }, { tone = Tone.entries[it] }) {
-        ValueSlider(
-            tone.title, edit.tone(tone), -1f, 0f, Modifier,
+        ValueDial(
+            tone.title, edit.tone(tone), -1f, 0f,
             onChange = { vm.change(edit.with(tone, it)) }, onDone = { vm.commit() },
         )
     }
@@ -281,8 +290,8 @@ private fun AdjustPanel(edit: Edit, vm: EditorViewModel) {
 private fun EffectsPanel(edit: Edit, vm: EditorViewModel) {
     var effect by rememberSaveable { mutableStateOf(Effect.GRAIN) }
     Params(Effect.entries.map { it.title }, effect.ordinal, { edit.effect(Effect.entries[it]) }, { effect = Effect.entries[it] }) {
-        ValueSlider(
-            effect.title, edit.effect(effect), 0f, 0f, Modifier,
+        ValueDial(
+            effect.title, edit.effect(effect), 0f, 0f,
             onChange = { vm.change(edit.with(effect, it)) }, onDone = { vm.commit() },
         )
     }
@@ -311,7 +320,7 @@ private fun Params(titles: List<String>, selected: Int, value: (Int) -> Float, o
                 }
             }
         }
-        Box(Modifier.padding(start = 24.dp, end = 24.dp, top = 12.dp)) { slider() }
+        Box(Modifier.padding(top = 16.dp)) { slider() }
     }
 }
 
@@ -329,7 +338,7 @@ private fun FramesPanel(ui: EditorUi, vm: EditorViewModel) {
 }
 
 @Composable
-private fun FrameIcon(f: FrameStyle) = Canvas(Modifier.fillMaxSize().padding(9.dp)) {
+private fun FrameIcon(f: FrameStyle) = Canvas(Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 12.dp)) {
     val photo = Color(0xFF6B6B70)
     val w = size.width * 0.8f
     val x = (size.width - w) / 2
@@ -356,18 +365,26 @@ private fun FrameIcon(f: FrameStyle) = Canvas(Modifier.fillMaxSize().padding(9.d
     }
 }
 
-/** Ползунок от нуля: заливка идёт от исходного значения. Двойное касание возвращает его. */
+/**
+ * Шкала, как кольцо на объективе: двигается под неподвижной меткой.
+ * Двойное касание возвращает исходное значение, проход через него чувствуется пальцем.
+ */
 @Composable
-private fun ValueSlider(
-    title: String, value: Float, min: Float, default: Float, modifier: Modifier,
+private fun ValueDial(
+    title: String, value: Float, min: Float, default: Float,
     onChange: (Float) -> Unit, onDone: () -> Unit,
 ) {
     val current by rememberUpdatedState(value)
     val change by rememberUpdatedState(onChange)
     val done by rememberUpdatedState(onDone)
-    Row(modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+    val haptic = LocalHapticFeedback.current
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            "${(value * 100).roundToInt()}", color = if (value == default) Soft else Accent,
+            fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+        )
         Canvas(
-            Modifier.weight(1f).height(48.dp)
+            Modifier.fillMaxWidth().height(40.dp)
                 .semantics {
                     contentDescription = title
                     progressBarRangeInfo = ProgressBarRangeInfo(value, min..1f)
@@ -375,37 +392,48 @@ private fun ValueSlider(
                 }
                 .pointerInput(title, min) {
                     var raw = 0f
+                    var atDefault = false
+                    val unit = STEP.toPx() * 20
                     detectHorizontalDragGestures(
-                        onDragStart = { raw = current }, onDragEnd = { done() }, onDragCancel = { done() },
+                        onDragStart = {
+                            raw = current
+                            atDefault = raw == default
+                        },
+                        onDragEnd = { done() }, onDragCancel = { done() },
                     ) { c, dx ->
                         c.consume()
-                        raw = (raw + dx / size.width * (1f - min)).coerceIn(min, 1f)
-                        // Лёгкое прилипание к исходному значению.
-                        change(if (abs(raw - default) < 0.03f * (1f - min)) default else raw)
+                        raw = (raw - dx / unit).coerceIn(min, 1f)
+                        val near = abs(raw - default) < 0.025f
+                        if (near && !atDefault) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        atDefault = near
+                        change(if (near) default else raw)
                     }
                 }
-                .pointerInput(title, min) {
-                    detectTapGestures(onDoubleTap = { change(default); done() })
-                },
+                .pointerInput(title, min) { detectTapGestures(onDoubleTap = { change(default); done() }) },
         ) {
-            val y = size.height / 2
-            val r = 9.dp.toPx()
-            val span = size.width - 2 * r
-            fun x(v: Float) = r + (v - min) / (1f - min) * span
-            val t = 3.dp.toPx()
-            val zero = if (min < 0) 0f else min
-            drawRoundRect(Color(0xFF3A3A3E), Offset(r, y - t / 2), Size(span, t), CornerRadius(t))
-            val a = minOf(x(zero), x(value))
-            drawRoundRect(Accent, Offset(a, y - t / 2), Size(abs(x(value) - x(zero)), t), CornerRadius(t))
-            if (min < 0) drawCircle(Color(0xFF8A8A90), 2.5.dp.toPx(), Offset(x(0f), y))
-            drawCircle(Color.White, r, Offset(x(value), y))
+            val unit = STEP.toPx() * 20
+            val mid = size.width / 2
+            val top = 8.dp.toPx()
+            val first = (min * 20).roundToInt()
+            val zero = 0f
+            for (i in first..20) {
+                val v = i / 20f
+                val x = mid + (v - value) * unit
+                if (x < 0 || x > size.width) continue
+                val major = i % 5 == 0
+                val filled = (v - zero) * (v - value) <= 0f && value != zero
+                val edge = 1f - abs(x - mid) / mid
+                drawLine(
+                    if (filled) Accent else Color.White, Offset(x, top), Offset(x, top + (if (major) 16.dp else 10.dp).toPx()),
+                    1.5.dp.toPx(), StrokeCap.Round, alpha = (edge * 1.6f).coerceIn(0f, 1f) * if (filled || major) 1f else 0.45f,
+                )
+            }
+            drawLine(Accent, Offset(mid, 2.dp.toPx()), Offset(mid, 32.dp.toPx()), 2.5.dp.toPx(), StrokeCap.Round)
         }
-        Text(
-            "${(value * 100).roundToInt()}", Modifier.width(44.dp), textAlign = TextAlign.End,
-            color = if (value == default) Soft else Accent, fontSize = 13.sp,
-        )
     }
 }
+
+private val STEP = 9.dp
 
 @Composable
 private fun SaveButton(busy: Boolean, enabled: Boolean, onClick: () -> Unit) {
@@ -418,25 +446,5 @@ private fun SaveButton(busy: Boolean, enabled: Boolean, onClick: () -> Unit) {
         if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = Accent, strokeWidth = 2.dp)
         else Icon(Icons.Save, null, Modifier.size(20.dp), if (enabled) Ink else Soft)
         Text("Сохранить", color = if (enabled) Ink else Soft, fontWeight = FontWeight.SemiBold)
-    }
-}
-
-@Composable
-private fun DeleteDialog(onKeep: () -> Unit, onDelete: () -> Unit) {
-    Dialog(onKeep) {
-        Column(
-            Modifier.clip(RoundedCornerShape(20.dp)).background(Raised).padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-        ) {
-            Text("Удалить снимок? Он ещё не сохранён в галерею", fontSize = 17.sp, lineHeight = 23.sp)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-                Text("Оставить", Modifier.clip(CircleShape).clickable(onClick = onKeep).padding(horizontal = 16.dp, vertical = 12.dp))
-                Text(
-                    "Удалить",
-                    Modifier.clip(CircleShape).background(Accent).clickable(onClick = onDelete).padding(horizontal = 18.dp, vertical = 12.dp),
-                    color = Ink, fontWeight = FontWeight.SemiBold,
-                )
-            }
-        }
     }
 }

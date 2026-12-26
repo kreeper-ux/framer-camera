@@ -46,6 +46,7 @@ class CameraPreviewView(
     private lateinit var program: GlProgram
     private lateinit var quad: FullScreenQuad
     private var texture = 0
+    @Volatile var showGrid = true
     @Volatile private var surfaceTexture: SurfaceTexture? = null
     private var request: SurfaceRequest? = null
     private var contextReady = false
@@ -150,7 +151,7 @@ class CameraPreviewView(
         program.set("uAspect", height.toFloat() / width)
         program.set("uPx", 1f / width)
         program.set("uDp", density / width)
-        program.set("uGrid", 1f - 0.6f * boxOn)
+        program.set("uGrid", if (showGrid) 1f - 0.6f * boxOn else 0f)
         program.set("uTime", (SystemClock.uptimeMillis() % 100_000) / 1000f)
         program.set("uScan", scan)
         val box = (overlay.box ?: lastOverlay?.box)

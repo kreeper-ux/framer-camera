@@ -1,0 +1,20 @@
+name: Сберечь ключ подписи
+
+# Кеш GitHub стирается после недели без обращений. С новым ключом обновление не встало бы поверх старой версии.
+on:
+  schedule:
+    - cron: "17 5 */4 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  touch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: debug-keystore-v1
+          fail-on-cache-miss: true

@@ -27,6 +27,12 @@ private fun onest(weight: Int) = Font(
     variationSettings = FontVariation.Settings(FontVariation.weight(weight)),
 )
 
+/** Широкая гравировка, как на объективе. Только для имени приложения и заголовков экранов. */
+@OptIn(ExperimentalTextApi::class)
+val Display = FontFamily(
+    Font(R.font.unbounded, FontWeight(400), variationSettings = FontVariation.Settings(FontVariation.weight(400))),
+)
+
 private val Onest = FontFamily(onest(400), onest(500), onest(600))
 
 @Composable

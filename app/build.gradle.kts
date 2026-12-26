@@ -15,8 +15,8 @@ android {
         applicationId = "app.rakurs.camera"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
@@ -39,6 +39,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     buildFeatures.compose = true
+    buildFeatures.buildConfig = true
     androidResources.localeFilters += listOf("ru", "en")
     // Библиотеки ML Kit сжимаются внутри APK: файл для скачивания заметно меньше.
     packaging.jniLibs.useLegacyPackaging = true
@@ -55,6 +56,7 @@ dependencies {
     implementation(libs.compose.foundation)
     implementation(libs.compose.material3)
     implementation(libs.androidx.core)
+    implementation(libs.androidx.splash)
     implementation(libs.androidx.activity)
     implementation(libs.androidx.lifecycle.compose)
     implementation(libs.androidx.lifecycle.viewmodel)

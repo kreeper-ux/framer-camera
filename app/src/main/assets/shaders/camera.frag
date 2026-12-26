@@ -98,5 +98,8 @@ void main() {
         col = mix(col, accent, ring * uAligned * uGuide);
     }
 
+    // Скруглённые углы превью
+    float mask = roundBox(p, vec2(0.5, uAspect * 0.5), uDp * 24.0);
+    col *= 1.0 - smoothstep(-uPx, uPx * 0.5, mask);
     outColor = vec4(col, 1.0);
 }

@@ -63,3 +63,17 @@ class EditorLogicTest {
         assertEquals(LookId.CLEAN, LookAdvisor.pick(emptyMap(), warmGray, false))
     }
 }
+
+class EditCodecTest {
+    @Test
+    fun editSurvivesStorage() {
+        val e = Edit(LookId.SEA, 0.7f, frame = FrameStyle.POLAROID).with(Tone.WARMTH, -0.25f).with(Effect.GRAIN, 0.4f)
+        assertEquals(e, app.rakurs.editor.EditCodec.decode(app.rakurs.editor.EditCodec.encode(e)))
+        assertEquals(Edit(), app.rakurs.editor.EditCodec.decode(app.rakurs.editor.EditCodec.encode(Edit())))
+    }
+
+    @Test
+    fun unknownFieldsAreSkipped() {
+        assertEquals(Edit(look = LookId.SEA), app.rakurs.editor.EditCodec.decode("look=SEA;future=5;frame=NEW;bad"))
+    }
+}
